@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Gizlilik: sayfa hiçbir sunucuya bağlanamaz (connect-src 'none'), yalnızca kendi dosyalarını yükler. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finans">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<title>Finans</title>
+</head>
+<body>
+
+<!-- ÖZET -->
+<section class="tab" id="tab-summary" data-tab="summary">
+  <header class="large">
+    <h1>Özet</h1>
+    <div class="month" data-month></div>
+  </header>
+  <div class="hero">
+    <p class="cap" id="net-label">Bu ay net</p>
+    <p class="big" id="net"></p>
+    <div class="pair">
+      <div><span class="cap">Gelir</span><b class="pos" id="inc"></b></div>
+      <div><span class="cap">Gider</span><b id="exp"></b></div>
+    </div>
+  </div>
+  <div id="notices"></div>
+  <h2 class="gh">Harcama dağılımı</h2>
+  <div class="group pad">
+    <canvas id="pie" class="pie" role="img" aria-label="Kategoriye göre gider dağılımı"></canvas>
+    <ul class="legend" id="legend"></ul>
+  </div>
+  <h2 class="gh">Son 6 ay</h2>
+  <div class="group pad">
+    <canvas id="bars" class="bars" role="img" aria-label="Son 6 ayın gelir ve gideri"></canvas>
+    <p class="keys"><span><i class="k inc"></i>Gelir</span><span><i class="k exp"></i>Gider</span></p>
+  </div>
+</section>
+
+<!-- İŞLEMLER -->
+<section class="tab" id="tab-tx" data-tab="tx" hidden>
+  <header class="large">
+    <h1>İşlemler</h1>
+    <div class="month" data-month></div>
+  </header>
+  <div class="tools">
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+      <input type="search" id="q" placeholder="Ara" aria-label="Not veya kategori ara" autocomplete="off" enterkeyhint="search"></label>
+    <div class="seg" id="f-type" role="radiogroup" aria-label="Tür">
+      <button type="button" data-v="" aria-pressed="true">Tümü</button>
+      <button type="button" data-v="expense" aria-pressed="false">Gider</button>
+      <button type="button" data-v="income" aria-pressed="false">Gelir</button>
+    </div>
+    <div class="row2">
+      <select id="f-cat" aria-label="Kategori"></select>
+      <select id="f-scope" aria-label="Dönem"><option value="month">Bu ay</option><option value="all">Tüm zamanlar</option></select>
+    </div>
+  </div>
+  <p class="foot" id="meta"></p>
+  <div id="list"></div>
+</section>
+
+<!-- BÜTÇE -->
+<section class="tab" id="tab-budget" data-tab="budget" hidden>
+  <header class="large">
+    <h1>Bütçe</h1>
+    <div class="month" data-month></div>
+  </header>
+  <div class="group" id="budgets"></div>
+  <p class="foot">Bir kategoriye dokunup aylık limit belirleyin. Limitin %80'ine gelince uyarı verilir.</p>
+</section>
+
+<!-- AYARLAR -->
+<section class="tab" id="tab-settings" data-tab="settings" hidden>
+  <header class="large"><h1>Ayarlar</h1></header>
+  <h2 class="gh">Görünüm</h2>
+  <div class="group pad">
+    <div class="seg" id="theme" role="radiogroup" aria-label="Tema">
+      <button type="button" data-v="auto">Otomatik</button>
+      <button type="button" data-v="light">Açık</button>
+      <button type="button" data-v="dark">Koyu</button>
+    </div>
+  </div>
+  <h2 class="gh">Kategoriler</h2>
+  <div class="group" id="cats"></div>
+  <h2 class="gh">Yedekleme</h2>
+  <div class="group">
+    <button class="cell link" id="export">CSV olarak dışa aktar</button>
+    <button class="cell link" id="import">CSV'den içe aktar</button>
+    <input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>
+  </div>
+  <p class="foot" id="backup-info"></p>
+  <h2 class="gh">Veri</h2>
+  <div class="group">
+    <button class="cell link" id="sample">Örnek veri ekle (deneme için)</button>
+    <button class="cell danger" id="wipe">Tüm veriyi sil</button>
+  </div>
+  <p class="foot">Verileriniz yalnızca bu cihazda saklanır. Uygulama internete veri göndermez. Telefonu değiştirmeden veya uygulamayı silmeden önce yedek alın.</p>
+</section>
+
+<!-- SEKME ÇUBUĞU -->
+<nav class="tabbar" aria-label="Sekmeler">
+  <button data-go="summary" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/></svg>Özet</button>
+  <button data-go="tx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="17.5" r=".6"/></svg>İşlemler</button>
+  <button class="add" id="add" aria-label="İşlem ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-go="budget"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4.2-5"/></svg>Bütçe</button>
+  <button data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ayarlar</button>
+</nav>
+
+<!-- İŞLEM PANELİ -->
+<div class="scrim" id="scrim" hidden></div>
+<form class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" novalidate hidden>
+  <div class="bar">
+    <button type="button" class="txt" data-close>Vazgeç</button>
+    <h2 id="sheet-title">Yeni işlem</h2>
+    <button type="submit" class="txt strong">Kaydet</button>
+  </div>
+  <div class="body">
+    <div class="seg" id="s-type" role="radiogroup" aria-label="Tür">
+      <button type="button" data-v="expense">Gider</button>
+      <button type="button" data-v="income">Gelir</button>
+    </div>
+    <label class="amount"><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Tutar"><span>₺</span></label>
+    <div class="chips" id="s-cats" role="radiogroup" aria-label="Kategori"></div>
+    <div class="group">
+      <label class="cell"><span>Tarih</span><input name="date" type="date" required></label>
+      <label class="cell"><span>Not</span><input name="note" maxlength="200" placeholder="İsteğe bağlı" autocomplete="off"></label>
+    </div>
+    <p class="err" id="s-err" role="alert"></p>
+    <div class="group" id="s-del-wrap" hidden><button type="button" class="cell danger center" id="s-del">İşlemi sil</button></div>
+  </div>
+</form>
+
+<!-- KÜÇÜK PANEL: bütçe limiti / kategori -->
+<form class="sheet small" id="mini" role="dialog" aria-modal="true" aria-labelledby="mini-title" novalidate hidden>
+  <div class="bar">
+    <button type="button" class="txt" data-close>Vazgeç</button>
+    <h2 id="mini-title"></h2>
+    <button type="submit" class="txt strong">Kaydet</button>
+  </div>
+  <div class="body" id="mini-body"></div>
+</form>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button type="button" id="toast-btn" hidden></button></div>
+
+<script src="js/calc.js"></script>
+<script src="js/csv.js"></script>
+<script src="js/store.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
