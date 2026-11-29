@@ -334,6 +334,8 @@ test('loanStatus ve loanAsDebt', () => {
   assert.equal(st.next.no, 5);
   assert.equal(st.remaining, st.plan.rows[3].remaining);
   assert.equal(c.loanStatus(l, '2025-12-01').remaining, 100000);
+  assert.equal(c.loanStatus(l, '2026-01-15').paid, 0, 'vadesi bugün: henüz ödenmedi');
+  assert.equal(c.loanStatus(l, '2026-01-16').paid, 1);
   assert.equal(c.loanStatus(l, '2027-06-01').remaining, 0);
   const d = c.loanAsDebt(l);
   assert.equal(c.valueAt(d, '2025-12-20'), 100000);
@@ -490,6 +492,7 @@ test('kart dönemi ve "aktif tut" durumu', () => {
     c.validateExpense({ amount: 99, cur: 'USD', date: '2026-11-21' }).value, // kartsız
   ];
   assert.equal(c.cycleSpend(k, ex, '2026-11-29'), 12);
+  assert.equal(c.cycleSpend(k, [...ex, c.validateExpense({ amount: 500, cur: 'TRY', date: '2026-11-22', card: 'k1' }).value], '2026-11-29'), 12, '₺ harcama $ karta toplanmaz');
   assert.equal(c.keepStatus(k, ex, '2026-11-29').level, 'ok');
   assert.equal(c.keepStatus(k, [], '2026-11-29').level, 'none');
   assert.deepEqual(c.keepStatus(k, [], '2026-12-10'), { spent: 0, days: 5, close: '2026-12-15', level: 'urgent' });

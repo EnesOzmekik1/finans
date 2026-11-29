@@ -302,7 +302,8 @@
   /** Bu dönemde karta yazılan harcamalar (kartın para biriminde). */
   function cycleSpend(card, expenses, today) {
     const c = cycleOf(card, today);
-    return round2(expenses.filter((e) => e.card === card.id && e.date >= c.start && e.date <= today).reduce((a, e) => a + e.amount, 0));
+    // yalnızca kartın para birimindeki harcamalar (farklı birimdekiler toplanmaz)
+    return round2(expenses.filter((e) => e.card === card.id && e.cur === card.cur && e.date >= c.start && e.date <= today).reduce((a, e) => a + e.amount, 0));
   }
   /**
    * "Puan için aktif tut" durumu: spent > 0 → 'ok'; harcama yok ve kesime ≤ 7 gün → 'urgent'; değilse 'none'.
@@ -417,7 +418,8 @@
   }
   /** Bugüne göre: ödenen taksit (vadesi gelmiş), kalan anapara, sıradaki taksit, bitiş. */
   function loanStatus(l, today) {
-    const p = loanPlan(l), done = p.rows.filter((x) => x.date <= today);
+    // vadesi bugün olan taksit henüz ödenmemiş sayılır
+    const p = loanPlan(l), done = p.rows.filter((x) => x.date < today);
     const last = done[done.length - 1], next = p.rows[done.length] || null;
     return { paid: done.length, months: l.months, remaining: last ? last.remaining : l.principal, next, end: p.rows[p.rows.length - 1].date, payment: p.payment,
       paidTotal: round2(done.reduce((a, x) => a + x.payment, 0)), plan: p };

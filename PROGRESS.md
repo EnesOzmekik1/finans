@@ -80,6 +80,14 @@
 ## v17 — İyileştirme turu 3 (2026-11-30)
 - [x] Özet'te "Hızlı harcama" (tutar + kategoriye dokun; Enter → Diğer). Gizleme kapsamı: kart kullanılabilir satırı, limit kutuları, ödeme planı, teklif kartları, harcama lejantı. Tarayıcıda denendi; 80 test.
 
+## v18 — İyileştirme turu 4: kod incelemesi (2026-11-30)
+- [x] calc/app/store üzerinde doğruluk incelemesi → 8 bulgu, hepsi düzeltildi ve tarayıcıda denendi:
+  1. Yeni harcama son düzenlenen kartın $ birimini devralıyordu (önemli). 2. Kart dönem harcaması ₺ ile $'ı topluyordu (önemli).
+  3. Kilit, açıldıktan hemen sonra sahte görünürlük olayıyla yeniden kilitlenebiliyordu. 4. crypto.subtle yoksa şifre ekranı kilitli kalıyordu.
+  5. Vadesi bugün olan taksit ödenmiş sayılıyordu. 6. Kesim ≤5. gün olan kartta takvim hatırlatması yanlış güne düşüyordu.
+  7. Yedekten yükleme "geri al"ı tercihleri geri almıyordu. 8. "Tüm veriyi sil" limitleri ve planı bırakıyordu.
+- 80 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

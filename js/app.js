@@ -111,7 +111,7 @@
   });
   /** Değişikliği uygular, kaydeder; "Geri al" için önceki durumu saklar. */
   function change(msg, fn) {
-    const before = { items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras };
+    const before = { items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras, settings: { ...data.settings } };
     fn(); commit();
     toast(msg, { label: 'Geri al', fn: () => { Object.assign(data, before); commit(); } });
   }
@@ -667,7 +667,7 @@
     data.incomes = data.incomes.map((p) => (p.id === row.dataset.id ? calc.togglePaid(p, m) : p)); commit();
   });
   $('add-inc').addEventListener('click', () => { state.cur = 'TRY'; openSheet('inc', null); });
-  $('add-xinc').addEventListener('click', () => openSheet('xinc', null));
+  $('add-xinc').addEventListener('click', () => { state.cur = 'TRY'; openSheet('xinc', null); });
   $('rep-share').addEventListener('click', async () => {
     const m = state.expMonth || thisMonth(), r = calc.monthReport(data, m, rate(), thisMonth());
     const labels = Object.fromEntries(calc.EXP_CATS.map((c) => [c.id, c.name]));
@@ -967,7 +967,7 @@
   fill($('tiles'), TILES.map(([k, name, icon, color]) => h('button', { type: 'button', class: 'tile', onclick: () => {
     $('chooser').hidden = true;
     if (k === 'loan') { $('scrim').hidden = true; document.body.style.overflow = ''; return openLoan(null); }
-    if (k === 'card') state.cur = 'USD'; else if (!['exp', 'inc', 'xinc'].includes(k)) state.cur = 'TRY';
+    state.cur = k === 'card' ? 'USD' : 'TRY'; // önceki düzenlemeden kalan para birimi taşınmasın
     openSheet(k, null);
   } }, h('span', { class: 'mico', style: { background: color } }, svgIcon(icon)), name)));
   $('add').addEventListener('click', () => showDialog($('chooser')));
@@ -1152,7 +1152,7 @@
       ...data.loans.filter((l) => calc.loanStatus(l, today()).next).map((l) => ({ uid: 'l-' + l.id, day: Number(l.first.slice(8)), title: `${l.name} taksiti · ${money0.format(calc.loanPlan(l).payment)}`, note: 'Finans: kredi taksiti' })),
       ...data.cards.flatMap((c) => [
         { uid: 'cd-' + c.id, day: c.dueDay, title: `${c.name} son ödeme günü`, note: 'Finans: zamanında ödeme kredi puanının en önemli parçası.' },
-        ...(c.keep ? [{ uid: 'ck-' + c.id, day: Math.max(1, c.closeDay - 5), title: `${c.name}: bu dönem harcama yaptın mı?`, note: 'Finans: puan için kartı her ay küçük bir harcamayla kullanın, ekstre gelince tamamını ödeyin.' }] : []),
+        ...(c.keep ? [{ uid: 'ck-' + c.id, day: c.closeDay > 5 ? c.closeDay - 5 : c.closeDay + 23, title: `${c.name}: bu dönem harcama yaptın mı?`, note: 'Finans: puan için kartı her ay küçük bir harcamayla kullanın, ekstre gelince tamamını ödeyin.' }] : []),
         { uid: 'cc-' + c.id, day: c.closeDay, title: `${c.name} hesap kesimi`, note: `Finans: borç oranını %10 altına indirmek için kesimden önce ödeme yapın. Limit ${fmtC0(c.limit, c.cur)}.` },
       ]),
     ];
@@ -1193,7 +1193,7 @@
   $('q-amt').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('q-cats').querySelector('[data-cat="other"]').click(); } });
 
   // ---- UYGULAMA KİLİDİ (4 haneli şifre) ----
-  const lock = { mode: null, pin: '', first: '', tries: 0, until: 0, hiddenAt: 0 };
+  const lock = { mode: null, pin: '', first: '', tries: 0, until: 0, hiddenAt: Date.now() };
   fill($('lk-keys'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => k
     ? h('button', { type: 'button', class: 'key' + (k === '⌫' ? ' del' : ''), 'aria-label': k === '⌫' ? 'Sil' : k, onclick: () => lockKey(k) }, k)
     : h('span')));
@@ -1205,7 +1205,7 @@
     $('lk-alt').textContent = mode === 'unlock' ? 'Şifremi unuttum' : 'Vazgeç';
     drawDots(); $('lock').hidden = false; document.body.classList.add('locked');
   }
-  function hideLock() { $('lock').hidden = true; lock.mode = null; document.body.classList.remove('locked'); }
+  function hideLock() { $('lock').hidden = true; lock.mode = null; lock.hiddenAt = Date.now(); document.body.classList.remove('locked'); }
   function drawDots() { [...$('lk-dots').children].forEach((d, i) => d.classList.toggle('on', i < lock.pin.length)); }
   function shake(msg) { $('lk-msg').textContent = msg; lock.pin = ''; drawDots(); $('lk-dots').classList.remove('shake'); void $('lk-dots').offsetWidth; $('lk-dots').classList.add('shake'); }
   async function lockKey(k) {
@@ -1216,6 +1216,9 @@
     lock.pin += k; drawDots();
     if (lock.pin.length < 4) return;
     const pin = lock.pin, L = data.settings.lock;
+    try { await lockStep(pin, L); } catch (err) { shake('Şifre denetlenemedi: ' + err.message); }
+  }
+  async function lockStep(pin, L) {
     if (lock.mode === 'set1') { lock.first = pin; return showLock('set2'); }
     if (lock.mode === 'set2') {
       if (pin !== lock.first) return showLock('set1', 'Şifreler aynı değil, baştan girin.');
@@ -1239,7 +1242,10 @@
     st.clear(); location.reload();
   });
   document.addEventListener('keydown', (e) => { if (lock.mode && /^[0-9]$/.test(e.key)) lockKey(e.key); else if (lock.mode && e.key === 'Backspace') lockKey('⌫'); });
-  $('lock-set').addEventListener('click', () => showLock('set1'));
+  $('lock-set').addEventListener('click', () => {
+    if (!(window.crypto && crypto.subtle)) return toast('Bu tarayıcıda şifre kilidi kullanılamıyor (güvenli bağlantı gerekli)');
+    showLock('set1');
+  });
   $('lock-off').addEventListener('click', () => showLock('off'));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) lock.hiddenAt = Date.now();
@@ -1341,8 +1347,9 @@
     if (!rate()) setRate(50.79, 'manual');
   });
   $('wipe').addEventListener('click', () => {
-    if (!confirm('Tüm varlıklar, borçlar, kartlar, puanlar ve sabit ödemeler silinecek. Devam edilsin mi?')) return;
-    change('Tüm veri silindi', () => { data.items = []; data.payments = []; data.cards = []; data.scores = []; data.loans = []; data.goals = []; data.expenses = []; data.incomes = []; data.extras = []; });
+    if (!confirm('Tüm varlıklar, borçlar, kartlar, krediler, gelirler, harcamalar, hedefler ve limitler silinecek (tema ve şifre kalır). Devam edilsin mi?')) return;
+    change('Tüm veri silindi', () => { data.items = []; data.payments = []; data.cards = []; data.scores = []; data.loans = []; data.goals = []; data.expenses = []; data.incomes = []; data.extras = [];
+      delete data.settings.limits; delete data.settings.payoff; data.market = null; });
   });
 
   // ---- render ----
