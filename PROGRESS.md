@@ -32,7 +32,7 @@
 ## v7 — Takvim hatırlatıcıları + ürün cilası (2026-11-29)
 - [x] Bildirim: iOS web uygulaması kapalıyken zamanlı bildirim gönderemez (sunucu gerekir); kullanıcı "takvime aktar"ı seçti. `buildICS`: her ay tekrarlayan tüm gün etkinlikleri (RRULE, 29–31 için BYSETPOS=-1), bir gün önce ve o gün 09:00 uyarısı, RFC 5545 kaçış ve 75 bayt katlama. Sabit ödemeler + kart son ödeme + hesap kesim.
 - [x] Göz düğmesi (tutarları bulanıklaştır, kalıcı), ilk açılış ekranı, Varlıklar dağılım özeti, son 12 ay grafiğinde dokunarak ay seçme.
-- [x] 393×852 açık/koyu doğrulandı; takvim paylaşımı sahte `navigator.share` ile denendi (11 etkinlik, 22 uyarı); 52 test. Gerçek iPhone'da Takvim'e ekleme denenmedi.
+- [x] 393×852 açık/koyu doğrulandı; takvim paylaşımı sahte `navigator.share` ile denendi (11 etkinlik, 22 uyarı); 51 test. Gerçek iPhone'da Takvim'e ekleme denenmedi.
 
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
