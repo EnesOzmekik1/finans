@@ -662,6 +662,23 @@
     return { count: subs.length, monthly, yearly: round2(monthly * 12), trials };
   }
 
+  /**
+   * Harcama içgörüsü: bu ay (bugüne kadar) vs geçen ayın aynı günlerine kadar, kategori başına.
+   * Adil karşılaştırma için geçen ayın ilk N günü alınır. En büyük artış/azalış (≥ ₺100 ve ≥ %20) döner.
+   */
+  function spendInsight(expenses, today, rate) {
+    const m = monthKey(today), pm = shiftMonth(m, -1), day = Number(today.slice(8));
+    const cut = `${pm}-${String(Math.min(day, daysInMonth(pm))).padStart(2, '0')}`;
+    const sum = (f) => { const map = new Map(); for (const e of expenses) if (f(e)) map.set(e.cat, (map.get(e.cat) || 0) + toTry(e.amount, e.cur, rate)); return map; };
+    const now = sum((e) => e.date.slice(0, 7) === m && e.date <= today), prev = sum((e) => e.date.slice(0, 7) === pm && e.date <= cut);
+    const out = [];
+    for (const cat of new Set([...now.keys(), ...prev.keys()])) {
+      const a = now.get(cat) || 0, b = prev.get(cat) || 0, d = a - b;
+      if (b > 0 && Math.abs(d) >= 100 && Math.abs(d) / b >= 0.2) out.push({ cat, now: round2(a), prev: round2(b), diff: round2(d), pct: d / b });
+    }
+    return out.sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff))[0] || null;
+  }
+
   // ---- Kategori limitleri ----
   /** limits: {kategori: aylık ₺}. level: ok (<%80), warn (%80–100), over (>%100). */
   function categoryBudgets(expenses, month, rate, limits) {
@@ -758,7 +775,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

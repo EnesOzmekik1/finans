@@ -563,3 +563,12 @@ test('kredi puanı karnesi', () => {
   assert.equal(c.creditReport([a], [], '2026-11-29', 'TRY'), null);
   assert.equal(c.creditReport([a, b], [], '2026-12-12', 'USD')[0].level, 'bad', 'kesime 3 gün, harcama yok');
 });
+
+test('harcama içgörüsü: geçen ayın aynı dönemine göre', () => {
+  const X = (amount, date, cat) => c.validateExpense({ amount, date, cat }).value;
+  const ex = [X(500, '2026-10-05', 'food'), X(900, '2026-10-25', 'food'), X(800, '2026-11-06', 'food'), X(300, '2026-10-03', 'market'), X(320, '2026-11-02', 'market')];
+  const r = c.spendInsight(ex, '2026-11-10', 50); // geçen ay 1–10: yemek 500, bu ay 800 → +%60
+  assert.deepEqual([r.cat, r.now, r.prev, r.diff], ['food', 800, 500, 300]);
+  assert.ok(Math.abs(r.pct - 0.6) < 1e-9);
+  assert.equal(c.spendInsight([X(300, '2026-10-03', 'market'), X(320, '2026-11-02', 'market')], '2026-11-10', 50), null, 'küçük değişim yok sayılır');
+});

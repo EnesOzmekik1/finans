@@ -91,6 +91,9 @@
 ## v19 — İyileştirme turu 5: puan karnesi (2026-11-30)
 - [x] `creditReport` (active / util / ontime / age, good-warn-bad) + Kartlar'da ABD kartları için "Puan karnesi" (x/4, öneriler). Tarayıcıda denendi; 81 test. Düzeltilen: test beklentisi (yaş ortalaması), olumlu cümle başlıkları nötrleştirildi.
 
+## v20 — İyileştirme turu 6 (2026-11-30)
+- [x] Özet'te kredi taksiti 3 gün kala uyarı; `spendInsight` (geçen ayın aynı günlerine göre ≥₺100 ve ≥%20 değişen kategori) aylık özette. Tarayıcıda denendi; 82 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

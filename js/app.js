@@ -198,6 +198,14 @@
         h('span', { class: 'ic', style: { background: u.overdue ? 'var(--red)' : 'var(--orange)' } }, '!'),
         h('span', {}, `${u.payment.name}: ${fmt(u.payment.amount)}`, h('small', {}, `${dateLabel(u.date)} · ${inDays(u.days)}`))));
     items.push(...cardNotices(t));
+    for (const l of data.loans) {
+      const st = calc.loanStatus(l, t);
+      if (!st.next) continue;
+      const days = calc.daysBetween(t, st.next.date);
+      if (days >= 0 && days <= 3) items.push(h('button', { class: 'cell notice', onclick: () => openLoan(l.id) },
+        h('span', { class: 'ic', style: { background: 'var(--orange)' } }, '!'),
+        h('span', {}, `${l.name}: ${st.next.no}. taksit ${inDays(days).toLocaleLowerCase('tr')}`, h('small', {}, `${money.format(st.next.payment)} · ${dateLabel(st.next.date)}`))));
+    }
     for (const b of calc.categoryBudgets(data.expenses, thisMonth(), rate(), data.settings.limits).filter((x) => x.level !== 'ok')) {
       const c = calc.EXP_CATS.find((x) => x.id === b.cat);
       items.push(h('button', { class: 'cell notice', onclick: () => showTab('pays') },
@@ -423,6 +431,13 @@
     }
     if (rp.income) rows.push(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: '#00c7be' } }, svgIcon('income')),
       h('span', { class: 'tx-main' }, 'Gelir', h('small', {}, `Gider ${money0.format(rp.spend)} · net ${neg(rp.net)}`)), h('b', { class: 'amtx pos' }, money0.format(rp.income))));
+    const ins = calc.spendInsight(data.expenses, t, r);
+    if (ins) {
+      const cn = calc.EXP_CATS.find((c) => c.id === ins.cat);
+      rows.push(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: cn.color } }, ins.diff > 0 ? '↑' : '↓'),
+        h('span', { class: 'tx-main' }, `${cn.name} ${ins.diff > 0 ? 'arttı' : 'azaldı'}`, h('small', {}, `Geçen ayın aynı günlerine göre (${money0.format(ins.prev)} → ${money0.format(ins.now)})`)),
+        h('b', { class: 'amtx ' + (ins.diff > 0 ? 'neg' : 'pos') }, (ins.diff > 0 ? '+%' : '−%') + Math.round(Math.abs(ins.pct) * 100))));
+    }
     if (ex.total || exPrev.total) rows.push(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: '#34c759' } }, svgIcon('cash')),
       h('span', { class: 'tx-main' }, 'Harcama', h('small', {}, exPrev.total ? `Geçen ay ${money0.format(exPrev.total)}` : 'Geçen ay kayıt yok')), h('b', { class: 'amtx' }, money0.format(ex.total))));
     for (const cur of ['USD', 'TRY']) {
