@@ -438,6 +438,16 @@
 
   // Çevrimdışı çalışma: yalnızca HTTPS'te (yerel geliştirmede eski önbellek karışmasın diye ?sw=1 ile)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw=1/.test(location.search))) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Yeni sürüm devraldığında sayfayı bir kez yenile; böylece güncelleme ilk açılışta görünür.
+    // İlk kurulumda (önceden denetleyen yoksa) yenileme yapılmaz.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      // iPhone'da uygulama arka plandan dönünce sayfa yeniden yüklenmez; güncellemeyi elle sor
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
   }
 })();
