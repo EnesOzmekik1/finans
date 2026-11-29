@@ -59,6 +59,10 @@
 - [x] `payoffPlan`: aylık faiz → her karta asgari (faiz + %1) → kalan bütçe sıradaki hedefe; avalanche / snowball; yetersiz bütçede gereken tutar. Kart faizi (ABD APR/12, TR aylık) isteğe bağlı; ayarlar para birimi başına saklanır.
 - [x] Tarayıcıda denendi ($1.340, $600/ay → 3 ay, $45 faiz; APR dönüşümü); 71 test. Düzeltilen: test beklentisi (asgari ödeme unutulmuştu), gereksiz firstMin satırı, yukarı yuvarlamadan $601 toplamı.
 
+## v13 — Kartı puan için aktif tut (2026-11-29)
+- [x] `cycleOf`, `cycleSpend`, `keepStatus` (ok / none / urgent ≤7 gün); kart `keep`, harcama `card`. Kart satırında dönem harcaması ve "＋ Harcama", Özet uyarısı, ekstre yüklemede kart seçimi, takvimde kesim−5 gün hatırlatması.
+- [x] Tarayıcıda denendi (Discover kesime 3 gün: uyarı → harcama ekleyince kalktı); 72 test. Düzeltilen: ek gelir kaydına harcamanın `card` alanı sızıyordu.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

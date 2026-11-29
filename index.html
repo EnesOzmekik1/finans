@@ -104,7 +104,8 @@
     <ul class="legend" id="exp-legend"></ul>
   </div>
   <div class="group imp">
-    <div class="cell"><span>Ekstre para birimi</span><div class="seg mini" id="imp-cur"><button type="button" data-v="USD">$</button><button type="button" data-v="TRY">₺</button></div></div>
+    <div class="cell"><span>Ekstre kartı</span><select id="imp-card" aria-label="Ekstre kartı"></select></div>
+    <div class="cell" id="imp-cur-row"><span>Ekstre para birimi</span><div class="seg mini" id="imp-cur"><button type="button" data-v="USD">$</button><button type="button" data-v="TRY">₺</button></div></div>
     <button class="cell link center" id="imp-btn">Ekstre yükle (CSV)</button>
     <input type="file" id="imp-file" accept=".csv,.txt,text/csv,text/plain" hidden>
   </div>
@@ -215,8 +216,10 @@
       <label class="cell" data-for="card"><span id="rate-lbl">Faiz (%)</span><input name="crate" inputmode="decimal" placeholder="İsteğe bağlı" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Hesap kesim günü</span><input name="closeDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Son ödeme günü</span><input name="dueDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
+      <label class="cell" data-for="card"><span>Puan için her ay kullan</span><span class="switch"><input type="checkbox" name="keep" aria-label="Puan için her ay kullan"><i></i></span></label>
       <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>
       <label class="cell" data-for="item"><span>Tarih</span><input name="date" type="date" required></label>
+      <label class="cell" data-for="expcard"><span>Kart</span><select name="ecard"></select></label>
       <label class="cell" data-for="goalitem"><span>Varlık</span><select name="gitem"></select></label>
       <label class="cell" data-for="goal"><span>Hedef tarihi</span><input name="by" type="date"></label>
       <label class="cell" data-for="pay"><span>Ayın günü</span><input name="day" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>

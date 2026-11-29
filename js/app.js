@@ -281,6 +281,14 @@
             h('small', {}, `Oran ${pct(r)}. ${fmtC(calc.payDownTo(b, c.limit, 0.09), c.cur)} öderseniz %9 bildirilir.`))));
       }
     }
+    for (const c of data.cards) {
+      const ks = calc.keepStatus(c, data.expenses, t);
+      if (!ks || ks.level !== 'urgent') continue;
+      out.push(h('button', { class: 'cell notice', onclick: () => showTab('cards') },
+        h('span', { class: 'ic', style: { background: 'var(--red)' } }, '!'),
+        h('span', {}, `${c.name}: ekstre ${ks.days === 0 ? 'bugün' : ks.days + ' gün sonra'} kesiliyor, bu dönem harcama yok`,
+          h('small', {}, 'Puan için küçük bir harcama yapın, ekstre gelince tamamını ödeyin.'))));
+    }
     const m = thisMonth();
     for (const u of calc.upcoming(data.cards.map(calc.asPayment), t)) {
       if (calc.isPaid(u.payment, m) || u.days > 3) continue;
@@ -295,6 +303,7 @@
     const t = today(), m = thisMonth(), b = balOf(c), r = b / c.limit, lv = calc.utilLevel(r);
     const nc = calc.nextClose(c, t), paid = calc.isPaid(c, m), due = calc.dueDate({ day: c.dueDay }, paid ? calc.shiftMonth(m, 1) : m);
     const streak = calc.onTimeStreak(c, t);
+    const ks = calc.keepStatus(c, data.expenses, t);
     const tip = r >= 0.1 ? `Kesimden önce ${fmtC0(Math.ceil(calc.payDownTo(b, c.limit, 0.09)), c.cur)} öde → %9` : null;
     return h('div', { class: 'swipe card' + (paid ? ' paid' : ''), 'data-id': c.id, style: { '--cg': cardGrad(c) } },
       h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
@@ -308,7 +317,10 @@
             meter(r),
             h('small', {}, `Kesim ${shortDate(nc.date)} · Son ödeme ${shortDate(due)}`),
             h('small', { class: paid ? 'ok' : '' }, paid ? `Bu ay ödendi${streak > 1 ? ` · ${streak} aydır zamanında` : ''}` : streak ? `${streak} aydır zamanında ödendi` : 'Bu ay ödenmedi'),
+            ks ? h('small', { class: 'keep ' + ks.level }, ks.level === 'ok' ? `Bu dönem ${fmtC0(ks.spent, c.cur)} harcandı ✓`
+              : ks.level === 'urgent' ? `Ekstre ${ks.days === 0 ? 'bugün' : ks.days + ' gün sonra'} kesiliyor, hâlâ harcama yok!` : 'Bu dönem harcama yok') : null,
             tip ? h('small', { class: 'tip' }, tip) : null)),
+        h('button', { type: 'button', class: 'cspend', 'data-act': 'spend', 'aria-label': `${c.name} kartına harcama ekle` }, '＋ Harcama'),
         h('label', { class: 'switch', title: 'Bu ay ödendi' }, h('input', { type: 'checkbox', role: 'switch', checked: paid, 'aria-label': `${c.name} bu ay ödendi` }), h('i'))));
   }
 
@@ -340,6 +352,11 @@
   function drawScore() {
     charts.drawLine($('score-chart'), data.scores.slice(-12).map((x) => ({ label: charts.monthLabel(x.date.slice(0, 7)), v: x.value })), 'Puan girince grafik oluşur');
   }
+  $('cards').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act="spend"]'); if (!b) return;
+    const c = data.cards.find((x) => x.id === b.closest('.swipe').dataset.id); if (!c) return;
+    state.preCard = c.id; state.cur = c.cur; openSheet('exp', null);
+  });
   $('cards').addEventListener('change', (e) => {
     const row = e.target.closest('.swipe'); if (!row) return;
     data.cards = data.cards.map((c) => (c.id === row.dataset.id ? calc.togglePaid(c, thisMonth()) : c));
@@ -627,10 +644,15 @@
           h('span', { class: 'tx-main' }, h('b', {}, e.note || cat(e.cat).name), h('small', {}, cat(e.cat).name + (e.src === 'import' ? ' · ekstre' : ''))),
           h('span', { class: 'amt amtx' }, fmtC(e.amount, e.cur))))))]));
     setSeg($('imp-cur'), state.impCur || 'USD');
+    const keepSel = $('imp-card').value;
+    fill($('imp-card'), h('option', { value: '' }, 'Seçilmedi'), data.cards.map((c) => h('option', { value: c.id }, c.name)));
+    $('imp-card').value = data.cards.some((c) => c.id === keepSel) ? keepSel : '';
+    $('imp-cur-row').hidden = !!$('imp-card').value;
   }
   const delExp = (id) => { if (data.expenses.some((x) => x.id === id)) change('Harcama silindi', () => { data.expenses = calc.remove(data.expenses, id); }); };
   swipeList($('exps'), delExp, (id) => { const e = data.expenses.find((x) => x.id === id); if (e) openSheet('exp', e); });
   $('imp-cur').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.impCur = b.dataset.v; setSeg($('imp-cur'), b.dataset.v); } });
+  $('imp-card').addEventListener('change', () => { $('imp-cur-row').hidden = !!$('imp-card').value; });
   $('imp-btn').addEventListener('click', () => $('imp-file').click());
   $('imp-file').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
@@ -638,7 +660,9 @@
     if (f.size > 5e6) return toast('Dosya çok büyük (en çok 5 MB)');
     if (/\.(pdf|xlsx?)$/i.test(f.name)) return toast('Şimdilik yalnızca CSV okunuyor. Bankadan "CSV" olarak indirin.');
     let r;
-    try { r = calc.parseStatement(await f.text(), state.impCur || 'USD'); } catch (err) { return toast('Okunamadı: ' + err.message); }
+    const ic = data.cards.find((c) => c.id === $('imp-card').value);
+    try { r = calc.parseStatement(await f.text(), ic ? ic.cur : state.impCur || 'USD'); } catch (err) { return toast('Okunamadı: ' + err.message); }
+    if (ic) r.expenses.forEach((x) => { x.card = ic.id; });
     const res = calc.mergeExpenses(data.expenses, r.expenses);
     if (r.expenses.length) state.expMonth = r.expenses.map((x) => x.date).sort().pop().slice(0, 7);
     change(`${res.added} harcama eklendi` + (res.dup ? `, ${res.dup} zaten vardı` : '') + (r.skipped ? `, ${r.skipped} ödeme/iade atlandı` : ''), () => { data.expenses = res.list; });
@@ -686,7 +710,7 @@
     const setX = (row, x) => { row.classList.toggle('reveal', !!x); row.querySelector('.front').style.transform = x ? `translateX(${x}px)` : ''; };
     const closeOpen = () => { if (open) { setX(open, 0); open = null; } };
     list.addEventListener('pointerdown', (e) => {
-      const front = e.target.closest('.front'); if (!front || e.target.closest('.switch')) return;
+      const front = e.target.closest('.front'); if (!front || e.target.closest('.switch') || e.target.closest('[data-act]')) return;
       const row = front.parentElement;
       if (open && open !== row) closeOpen();
       drag = { row, x0: e.clientX, y0: e.clientY, base: open === row ? -OPEN : 0, x: 0, active: false, id: e.pointerId };
@@ -715,7 +739,7 @@
     list.addEventListener('pointerup', endDrag);
     list.addEventListener('pointercancel', endDrag);
     list.addEventListener('click', (e) => {
-      if (justDragged || e.target.closest('.switch')) return;
+      if (justDragged || e.target.closest('.switch') || e.target.closest('[data-act]')) return;
       const row = e.target.closest('.swipe'); if (!row) return;
       if (e.target.closest('.del')) { open = null; return onDelete(row.dataset.id); }
       if (open === row) return closeOpen();
@@ -775,6 +799,7 @@
     const noAmt = goal && state.gtype === 'debt';
     sheet.querySelector('.amount').hidden = noAmt; $('s-cap').hidden = noAmt;
     show('[data-for="named"]', !exp);
+    show('[data-for="expcard"]', k === 'exp');
     show('[data-for="goal"]', goal);
     show('[data-for="goalitem"]', goal && state.gtype === 'item');
     $('s-cur').hidden = (pay && !inc) || goal;
@@ -815,6 +840,10 @@
     fill(F.gitem, data.items.filter((x) => x.kind === 'asset').map((x) => h('option', { value: x.id }, x.name)));
     if (kind === 'goal' && rec && rec.item) F.gitem.value = rec.item;
     F.by.value = kind === 'goal' && rec && rec.by ? rec.by : '';
+    fill(F.ecard, h('option', { value: '' }, 'Kart yok (nakit vb.)'), data.cards.map((c) => h('option', { value: c.id }, `${c.name} (${c.cur === 'USD' ? '$' : '₺'})`)));
+    F.ecard.value = kind === 'exp' ? (rec ? rec.card || '' : state.preCard || '') : '';
+    state.preCard = null;
+    F.keep.checked = kind === 'card' && rec ? rec.keep : state.cur === 'USD';
     F.qty.value = e && e.qty ? input(e.qty) : '';
     F.price.value = e && e.qty ? input(e.price) : '';
     F.date.value = (kind === 'exp' || kind === 'xinc') && rec ? rec.date : today();
@@ -873,9 +902,15 @@
     const b = e.target.closest('button'); if (!b) return;
     state.kind = b.dataset.v; layoutSheet();
   });
+  F.ecard.addEventListener('change', () => {
+    const c = data.cards.find((x) => x.id === F.ecard.value);
+    if (c) { state.cur = c.cur; layoutSheet(); }
+  });
   $('s-cur').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    state.cur = b.dataset.v; layoutSheet();
+    state.cur = b.dataset.v;
+    if (state.kind === 'card' && !state.editing) F.keep.checked = state.cur === 'USD';
+    layoutSheet();
   });
   $('s-del').addEventListener('click', () => {
     const ed = state.editing; hideDialogs();
@@ -923,7 +958,8 @@
       return;
     }
     if (state.kind === 'exp') {
-      const v = calc.validateExpense({ id: ed && ed.id, amount: F.amount.value, cur: state.cur, cat: state.cat, date: F.date.value, note: F.note.value });
+      const old = ed && data.expenses.find((x) => x.id === ed.id);
+      const v = calc.validateExpense({ id: ed && ed.id, amount: F.amount.value, cur: state.cur, cat: state.cat, date: F.date.value, note: F.note.value, card: F.ecard.value || null, src: old ? old.src : 'manual' });
       if (!v.ok) return err(v);
       data.expenses = ed ? calc.replace(data.expenses, ed.id, v.value) : calc.add(data.expenses, v.value);
       state.expMonth = v.value.date.slice(0, 7);
@@ -950,7 +986,7 @@
     if (state.kind === 'card') {
       const old = ed && data.cards.find((x) => x.id === ed.id), w = withEntry(old, en.value);
       const v = calc.validateCard({ id: ed && ed.id, name: F.name.value, cur: state.cur, limit: F.limit.value, closeDay: F.closeDay.value.trim(), dueDay: F.dueDay.value.trim(),
-        opened: F.opened.value || null, rate: cardRate(), note: F.note.value, history: w.history, paid: old ? old.paid : [] });
+        opened: F.opened.value || null, rate: cardRate(), keep: F.keep.checked, note: F.note.value, history: w.history, paid: old ? old.paid : [] });
       if (!v.ok) return err(v);
       data.cards = ed ? calc.replace(data.cards, ed.id, v.value) : calc.add(data.cards, v.value);
       hideDialogs(); commit(); toast(ed ? (w.same ? 'Değişiklik kaydedildi' : 'Borç güncellendi') : 'Kart eklendi');
@@ -1039,6 +1075,7 @@
       ...data.loans.filter((l) => calc.loanStatus(l, today()).next).map((l) => ({ uid: 'l-' + l.id, day: Number(l.first.slice(8)), title: `${l.name} taksiti · ${money0.format(calc.loanPlan(l).payment)}`, note: 'Finans: kredi taksiti' })),
       ...data.cards.flatMap((c) => [
         { uid: 'cd-' + c.id, day: c.dueDay, title: `${c.name} son ödeme günü`, note: 'Finans: zamanında ödeme kredi puanının en önemli parçası.' },
+        ...(c.keep ? [{ uid: 'ck-' + c.id, day: Math.max(1, c.closeDay - 5), title: `${c.name}: bu dönem harcama yaptın mı?`, note: 'Finans: puan için kartı her ay küçük bir harcamayla kullanın, ekstre gelince tamamını ödeyin.' }] : []),
         { uid: 'cc-' + c.id, day: c.closeDay, title: `${c.name} hesap kesimi`, note: `Finans: borç oranını %10 altına indirmek için kesimden önce ödeme yapın. Limit ${fmtC0(c.limit, c.cur)}.` },
       ]),
     ];
@@ -1140,11 +1177,13 @@
     const incomes = [calc.validateIncome({ name: 'Burs', amount: 3000, day: 15, paid: Number(t.slice(8)) >= 15 ? [cur] : [] }).value,
       calc.validateIncome({ name: 'Yarı zamanlı iş', amount: 900, day: 1, cur: 'USD', paid: [cur] }).value];
     const extras = [calc.validateExtra({ amount: 1500, date: cur + '-08', cat: 'gig', note: 'Günlük iş: taşıma' }).value, calc.validateExtra({ amount: 1200, date: calc.shiftMonth(cur, -1) + '-22', cat: 'gig', note: 'Günlük iş: garsonluk' }).value].filter((x) => x.date <= t);
+    exps.push({ date: t, amount: 12.5, cur: 'USD', cat: 'food', note: 'STARBUCKS', card: '__chase', src: 'manual' });
     const goals = [calc.validateGoal({ name: 'Net servet 1 milyon', type: 'net', target: 1000000, by: calc.shiftMonth(cur, 18) + '-01', created: t }).value];
     const pays = [['Kira', 15000, 1], ['Taşıt kredisi taksiti', 9000, 10], ['Elektrik', 900, 20], ['İnternet', 450, 28], ['Telefon', 350, 31]]
       .map(([name, amount, day]) => calc.validatePayment({ name, amount, day, paid: day < Number(t.slice(8)) ? [cur] : [] })).filter((r) => r.ok).map((r) => r.value);
     change(`Örnek veri: ${items.length} kalem, ${cards.length} kart, ${pays.length} ödeme`, () => {
       data.items = [...data.items, ...items]; data.payments = [...data.payments, ...pays]; data.cards = [...data.cards, ...cards];
+      const chase = cards.find((c) => c.name === 'Chase Freedom'); exps.forEach((x) => { if (x.card === '__chase') x.card = chase ? chase.id : null; });
       data.loans = [...data.loans, ...loans]; data.goals = [...data.goals, ...goals]; data.incomes = [...data.incomes, ...incomes]; data.extras = [...data.extras, ...extras]; data.expenses = calc.mergeExpenses(data.expenses, exps).list;
       data.scores = scores.reduce((acc, x) => calc.upsertEntry(acc, x), data.scores);
     });

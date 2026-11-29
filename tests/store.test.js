@@ -13,7 +13,7 @@ const fake = (init = {}, fail = false) => {
 };
 const IT = { id: 'i1', kind: 'asset', type: 'gold', cur: 'TRY', name: 'Altın', note: '', history: [{ date: '2025-01-01', value: 30000, qty: 10, price: 3000 }] };
 const PY = { id: 'p1', name: 'Kira', amount: 12000, day: 5, note: '', paid: ['2025-01'] };
-const CD = { id: 'c1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, opened: '2020-01-01', rate: null, note: '', history: [{ date: '2025-01-01', value: 400 }], paid: ['2025-01'] };
+const CD = { id: 'c1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, keep: true, opened: '2020-01-01', rate: null, note: '', history: [{ date: '2025-01-01', value: 400 }], paid: ['2025-01'] };
 const SC = { date: '2025-01-01', value: 742 };
 
 test('boş depo varsayılanları verir; anahtar ft.v2', () => {
@@ -112,7 +112,7 @@ test('hide ve onboarded yalnızca true kabul eder', () => {
 test('kredi, hedef, harcama gidiş dönüşü ve temizlik', () => {
   const LN = { id: 'l1', name: 'Taşıt', type: 'tasit', bank: 'X Bank', principal: 100000, rate: 3, months: 12, kkdf: 15, bsmv: 15, first: '2026-01-15' };
   const GL = { id: 'g1', name: 'Milyon', type: 'net', target: 1000000, item: null, base: 0, by: null, created: '2026-11-29' };
-  const EX = { id: 'e1', date: '2026-11-03', amount: 54.2, cur: 'USD', cat: 'market', note: 'WF', src: 'import' };
+  const EX = { id: 'e1', date: '2026-11-03', amount: 54.2, cur: 'USD', cat: 'market', note: 'WF', src: 'import', card: null };
   const d = S.sanitize({ loans: [LN, { ...LN, id: 'l2', months: 0 }], goals: [GL, { id: 'g2' }], expenses: [EX, { id: 'e2', amount: -1 }] });
   assert.deepEqual([d.loans, d.goals, d.expenses], [[LN], [GL], [EX]]);
   const r = S.parseBackup(S.toBackup(d, '2026-11-29'));

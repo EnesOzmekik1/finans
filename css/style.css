@@ -415,3 +415,13 @@ header.large .txt { white-space: nowrap; flex: none; }
 #payoff .seg { width: 100%; }
 #payoff .cell input { flex: 1; min-width: 0; border: 0; background: none; text-align: right; font-size: 17px; color: var(--label); padding: 0; }
 #payoff .cell input:focus { outline: 0; }
+
+/* v13: kartı aktif tut */
+.swipe.card .front { position: relative; padding-bottom: 46px; }
+.cspend { position: absolute; right: 14px; bottom: 12px; padding: 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, .22); color: #fff; font-size: 13px; font-weight: 600; }
+.cspend:active { transform: scale(.95); }
+.swipe.card .tx-main small.keep { font-weight: 600; }
+.swipe.card .tx-main small.keep.ok { color: #b8f5c8; }
+.swipe.card .tx-main small.keep.none { color: #ffe08a; }
+.swipe.card .tx-main small.keep.urgent { display: inline-block; margin-top: 4px; padding: 3px 9px; border-radius: 10px; background: rgba(255, 59, 48, .85); color: #fff; }
+.cell .switch { margin-left: auto; }

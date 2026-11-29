@@ -476,3 +476,23 @@ test('payoffPlan: bütçe asgariyi karşılamıyorsa ok=false ve gereken tutar',
   assert.equal(p.need, 630); // faiz 500 + yeni bakiyenin %1'i 105 → yuvarlanmış
   assert.deepEqual(c.payoffPlan([{ id: 'a', balance: 0 }], 100, 'avalanche').months, 0);
 });
+
+test('kart dönemi ve "aktif tut" durumu', () => {
+  const k = c.validateCard({ id: 'k1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, history: [E('2026-11-01', 0)] }).value;
+  assert.equal(k.keep, true, 'ABD kartında varsayılan açık');
+  assert.equal(c.validateCard({ name: 'B', cur: 'TRY', limit: 1, closeDay: 1, dueDay: 1, history: [E('2026-11-01', 0)] }).value.keep, false);
+  assert.equal(c.validateCard({ name: 'B', cur: 'USD', keep: false, limit: 1, closeDay: 1, dueDay: 1, history: [E('2026-11-01', 0)] }).value.keep, false);
+  assert.deepEqual(c.cycleOf(k, '2026-11-29'), { start: '2026-11-16', end: '2026-12-15', days: 16 });
+  assert.deepEqual(c.cycleOf(k, '2026-12-15'), { start: '2026-11-16', end: '2026-12-15', days: 0 });
+  const ex = [
+    c.validateExpense({ amount: 12, cur: 'USD', date: '2026-11-20', card: 'k1' }).value,
+    c.validateExpense({ amount: 30, cur: 'USD', date: '2026-11-10', card: 'k1' }).value, // önceki dönem
+    c.validateExpense({ amount: 99, cur: 'USD', date: '2026-11-21' }).value, // kartsız
+  ];
+  assert.equal(c.cycleSpend(k, ex, '2026-11-29'), 12);
+  assert.equal(c.keepStatus(k, ex, '2026-11-29').level, 'ok');
+  assert.equal(c.keepStatus(k, [], '2026-11-29').level, 'none');
+  assert.deepEqual(c.keepStatus(k, [], '2026-12-10'), { spent: 0, days: 5, close: '2026-12-15', level: 'urgent' });
+  assert.equal(c.keepStatus({ ...k, keep: false }, [], '2026-12-10'), null);
+  assert.equal(c.validateExpense({ amount: 1, date: '2026-11-01' }).value.card, null);
+});

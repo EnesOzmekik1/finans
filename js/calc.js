@@ -247,7 +247,7 @@
     const paid = [...new Set((Array.isArray(r.paid) ? r.paid : []).filter(isMonth))].sort();
     return { ok: true, errors, value: {
       id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, cur: r.cur === 'USD' ? 'USD' : 'TRY', limit: round2(limit),
-      closeDay, dueDay, opened: r.opened || null, rate: rate === null ? null : Math.round(rate * 1e4) / 1e4, note: String(r.note || '').trim().slice(0, 200), history, paid,
+      closeDay, dueDay, keep: typeof r.keep === 'boolean' ? r.keep : r.cur === 'USD', opened: r.opened || null, rate: rate === null ? null : Math.round(rate * 1e4) / 1e4, note: String(r.note || '').trim().slice(0, 200), history, paid,
     } };
   }
   /** Kartı net servet hesabı için borç kalemine çevirir. */
@@ -270,6 +270,25 @@
     let date = dueDate({ day: card.closeDay }, m);
     if (date < today) date = dueDate({ day: card.closeDay }, shiftMonth(m, 1));
     return { date, days: daysBetween(today, date) };
+  }
+  /** Ekstre dönemi: önceki kesimden sonraki gün → sıradaki kesim (bugün dahil). */
+  function cycleOf(card, today) {
+    const nc = nextClose(card, today), prev = dueDate({ day: card.closeDay }, shiftMonth(monthKey(nc.date), -1));
+    return { start: calcNext(prev), end: nc.date, days: nc.days };
+  }
+  /** Bu dönemde karta yazılan harcamalar (kartın para biriminde). */
+  function cycleSpend(card, expenses, today) {
+    const c = cycleOf(card, today);
+    return round2(expenses.filter((e) => e.card === card.id && e.date >= c.start && e.date <= today).reduce((a, e) => a + e.amount, 0));
+  }
+  /**
+   * "Puan için aktif tut" durumu: spent > 0 → 'ok'; harcama yok ve kesime ≤ 7 gün → 'urgent'; değilse 'none'.
+   * keep kapalıysa null.
+   */
+  function keepStatus(card, expenses, today) {
+    if (!card.keep) return null;
+    const spent = cycleSpend(card, expenses, today), c = cycleOf(card, today);
+    return { spent, days: c.days, close: c.end, level: spent > 0 ? 'ok' : c.days <= 7 ? 'urgent' : 'none' };
   }
   /** Son ödeme takibi için sabit ödeme şekli (upcoming/isPaid ile çalışır). */
   const asPayment = (c) => ({ id: c.id, name: c.name, amount: 0, day: c.dueDay, paid: c.paid });
@@ -441,7 +460,8 @@
     if (!isDate(r.date)) errors.push('Tarih geçersiz');
     if (errors.length) return { ok: false, errors };
     return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), date: r.date, amount: round2(amount), cur: r.cur === 'USD' ? 'USD' : 'TRY',
-      cat: EXP_CATS.some((c) => c.id === r.cat) ? r.cat : 'other', note: String(r.note || '').trim().slice(0, 80), src: r.src === 'import' ? 'import' : 'manual' } };
+      cat: EXP_CATS.some((c) => c.id === r.cat) ? r.cat : 'other', note: String(r.note || '').trim().slice(0, 80), src: r.src === 'import' ? 'import' : 'manual',
+      card: typeof r.card === 'string' && r.card ? r.card : null } };
   }
   const expKey = (e) => `${e.date}|${e.cur}|${e.amount}|${lcTr(e.note)}`;
   /** Ayın harcamaları (₺'ye çevrilmiş) kategoriye göre, büyükten küçüğe. */
@@ -549,7 +569,7 @@
   /** Tek seferlik (ek) gelir. */
   function validateExtra(raw) {
     const v = validateExpense({ ...(raw || {}), cat: 'other' });
-    if (v.ok) { v.value.cat = INC_CATS.some((c) => c.id === (raw && raw.cat)) ? raw.cat : 'other'; delete v.value.src; }
+    if (v.ok) { v.value.cat = INC_CATS.some((c) => c.id === (raw && raw.cat)) ? raw.cat : 'other'; delete v.value.src; delete v.value.card; }
     return v;
   }
 
@@ -646,7 +666,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;
