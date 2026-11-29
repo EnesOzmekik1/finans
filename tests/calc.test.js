@@ -169,3 +169,87 @@ test('liste işlemleri değişmez', () => {
   assert.deepEqual(c.replace(l2, 'a', { v: 2 }), [{ v: 2, id: 'a' }, { id: 'b' }]);
   assert.deepEqual(c.remove(l2, 'a'), [{ id: 'b' }]);
 });
+
+// ---- v3: para birimi, kur, kartlar, puan ----
+test('toTry ve $ kalemlerin net servete kurla girmesi', () => {
+  assert.equal(c.toTry(10, 'USD', 50), 500);
+  assert.equal(c.toTry(10, 'USD', null), 0);
+  assert.equal(c.toTry(10, 'TRY', 50), 10);
+  const usd = c.validateItem({ kind: 'asset', type: 'fx', cur: 'USD', name: 'Dolar', history: [E('2025-01-01', 100)] }).value;
+  assert.equal(usd.cur, 'USD');
+  assert.equal(item('asset', 'cash', [E('2025-01-01', 1)]).cur, 'TRY');
+  assert.deepEqual(c.netWorthAt([usd], '2025-01-02', 40), { assets: 4000, debts: 0, net: 4000 });
+  assert.deepEqual(c.byType([usd], '2025-01-02', 40), [{ type: 'fx', total: 4000, share: 1 }]);
+});
+
+test('parseRate', () => {
+  assert.equal(c.parseRate({ result: 'success', rates: { TRY: 50.793836 } }), 50.7938);
+  assert.throws(() => c.parseRate({ result: 'error' }));
+  assert.throws(() => c.parseRate({ result: 'success', rates: { TRY: 0 } }));
+  assert.throws(() => c.parseRate(null));
+});
+
+test('kart türü seçicide gizli ama eski kayıtlar geçerli', () => {
+  assert.ok(!c.typesOf('debt').some((t) => t.id === 'card'));
+  assert.ok(c.validateItem({ kind: 'debt', type: 'card', name: 'Eski kart', history: [E('2025-01-01', 5)] }).ok);
+});
+
+const card = (o) => c.validateCard({ name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, history: [E('2025-01-01', 1000)], ...o }).value;
+
+test('validateCard', () => {
+  const k = card({ limit: '5.000', opened: '2020-01-01', paid: ['2025-01', 'x'] });
+  assert.deepEqual([k.cur, k.limit, k.closeDay, k.dueDay, k.opened, k.paid], ['USD', 5000, 15, 10, '2020-01-01', ['2025-01']]);
+  assert.equal(card({ cur: 'EUR' }).cur, 'TRY');
+  const bad = c.validateCard({ name: '', limit: 0, closeDay: 0, dueDay: 40, opened: 'dün', history: [] });
+  assert.equal(bad.errors.length, 6);
+  assert.ok(c.validateCard({ name: 'a', limit: 1, closeDay: 1, dueDay: 1, history: [E('2025-01-01', 0)] }).ok);
+});
+
+test('kart borcu net servette borç (kurla)', () => {
+  const k = card({});
+  assert.deepEqual(c.netWorthAt([c.asDebt(k)], '2025-02-01', 50), { assets: 0, debts: 50000, net: -50000 });
+});
+
+test('utilization para birimine göre ayrı, utilLevel eşikleri', () => {
+  const ks = [card({ limit: 5000 }), card({ limit: 5000, history: [E('2025-01-01', 0)] }), card({ cur: 'TRY', limit: 100, history: [E('2025-01-01', 90)] })];
+  assert.deepEqual(c.utilization(ks, 'USD', '2025-02-01'), { balance: 1000, limit: 10000, ratio: 0.1 });
+  assert.equal(c.utilization(ks, 'TRY', '2025-02-01').ratio, 0.9);
+  assert.deepEqual(c.utilization([], 'USD', '2025-02-01'), { balance: 0, limit: 0, ratio: 0 });
+  assert.deepEqual([0, 0.0999, 0.1, 0.29, 0.3, 0.49, 0.5, 1.2].map(c.utilLevel), ['great', 'great', 'good', 'good', 'warn', 'warn', 'bad', 'bad']);
+});
+
+test('payDownTo hedef orana inmek için ödenecek tutar', () => {
+  assert.equal(c.payDownTo(1000, 5000, 0.09), 550);
+  assert.equal(c.payDownTo(100, 5000, 0.09), 0);
+  assert.equal(c.payDownTo(1000.004, 3000, 0.29), 130.01);
+});
+
+test('nextClose bugün dahil, geçtiyse gelecek ay; kısa ay', () => {
+  assert.deepEqual(c.nextClose(card({ closeDay: 15 }), '2025-03-15'), { date: '2025-03-15', days: 0 });
+  assert.deepEqual(c.nextClose(card({ closeDay: 15 }), '2025-03-16'), { date: '2025-04-15', days: 30 });
+  assert.equal(c.nextClose(card({ closeDay: 31 }), '2025-02-10').date, '2025-02-28');
+});
+
+test('kart son ödemesi upcoming ile çalışır', () => {
+  const u = c.upcoming([c.asPayment(card({ dueDay: 10 }))], '2025-03-05');
+  assert.deepEqual([u[0].date, u[0].days], ['2025-03-10', 5]);
+});
+
+test('onTimeStreak', () => {
+  assert.equal(c.onTimeStreak(card({ paid: ['2025-01', '2025-02', '2025-03'] }), '2025-03-20'), 3);
+  assert.equal(c.onTimeStreak(card({ paid: ['2025-01', '2025-02'] }), '2025-03-20'), 2); // bu ay henüz ödenmedi
+  assert.equal(c.onTimeStreak(card({ paid: ['2024-12', '2025-02'] }), '2025-03-20'), 1);
+  assert.equal(c.onTimeStreak(card({}), '2025-03-20'), 0);
+});
+
+test('avgAgeYears', () => {
+  const ks = [card({ opened: '2023-01-01' }), card({ opened: '2021-01-01' }), card({})];
+  assert.ok(Math.abs(c.avgAgeYears(ks, '2025-01-01') - 3) < 0.01);
+  assert.equal(c.avgAgeYears([card({})], '2025-01-01'), null);
+});
+
+test('validateScore', () => {
+  assert.deepEqual(c.validateScore({ date: '2025-01-01', value: ' 742 ' }).value, { date: '2025-01-01', value: 742 });
+  assert.equal(c.validateScore({ date: '2025-01-01', value: 900 }).ok, false);
+  assert.equal(c.validateScore({ date: 'x', value: 70.5 }).errors.length, 2);
+});

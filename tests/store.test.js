@@ -11,12 +11,15 @@ const fake = (init = {}, fail = false) => {
     removeItem: (k) => { delete m[k]; },
   };
 };
-const IT = { id: 'i1', kind: 'asset', type: 'gold', name: 'Altın', note: '', history: [{ date: '2025-01-01', value: 30000, qty: 10, price: 3000 }] };
+const IT = { id: 'i1', kind: 'asset', type: 'gold', cur: 'TRY', name: 'Altın', note: '', history: [{ date: '2025-01-01', value: 30000, qty: 10, price: 3000 }] };
 const PY = { id: 'p1', name: 'Kira', amount: 12000, day: 5, note: '', paid: ['2025-01'] };
+const CD = { id: 'c1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, opened: '2020-01-01', note: '', history: [{ date: '2025-01-01', value: 400 }], paid: ['2025-01'] };
+const SC = { date: '2025-01-01', value: 742 };
 
 test('boş depo varsayılanları verir; anahtar ft.v2', () => {
   assert.equal(S.KEY, 'ft.v2');
-  assert.deepEqual(S.createStore(fake()).load(), { v: 2, items: [], payments: [], settings: { theme: 'auto', lastBackup: null } });
+  assert.deepEqual(S.createStore(fake()).load(), S.defaults());
+  assert.deepEqual(S.defaults().settings, { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null });
 });
 
 test('eski v1 verisi okunmaz (taşınmaz)', () => {
@@ -26,8 +29,8 @@ test('eski v1 verisi okunmaz (taşınmaz)', () => {
 test('kaydet → yükle gidiş dönüşü', () => {
   const st = S.createStore(fake());
   const d = S.defaults();
-  d.items.push(IT); d.payments.push(PY);
-  d.settings = { theme: 'dark', lastBackup: '2025-03-02' };
+  d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
+  d.settings = { theme: 'dark', lastBackup: '2025-03-02', rate: 50.79, rateDate: '2025-03-02', rateSrc: 'api' };
   assert.equal(st.save(d), true);
   assert.deepEqual(st.load(), d);
 });
@@ -45,13 +48,13 @@ test('sanitize geçersiz kayıtları, tekrar id ve kötü ayarı eler', () => {
   });
   assert.deepEqual(d.items.map((x) => x.id), ['i1']);
   assert.deepEqual(d.payments.map((x) => x.id), ['p1']);
-  assert.deepEqual(d.settings, { theme: 'auto', lastBackup: null });
+  assert.deepEqual(d.settings, S.defaults().settings);
 });
 
 test('yedek: toBackup → parseBackup gidiş dönüşü', () => {
-  const d = S.defaults(); d.items.push(IT); d.payments.push(PY);
+  const d = S.defaults(); d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
   const r = S.parseBackup(S.toBackup(d, '2025-03-01'));
-  assert.deepEqual(r, { items: [IT], payments: [PY], dropped: 0 });
+  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], dropped: 0 });
 });
 
 test('parseBackup yanlış dosyayı reddeder, bozuk kayıtları sayar', () => {
@@ -73,4 +76,22 @@ test('clear veriyi siler', () => {
   assert.ok(S.KEY in f.m);
   st.clear();
   assert.ok(!(S.KEY in f.m));
+});
+
+test('v2 verisi (kartsız, kursuz) sorunsuz yüklenir', () => {
+  const d = S.sanitize({ items: [{ ...IT, cur: undefined }], payments: [PY], settings: { theme: 'dark' } });
+  assert.equal(d.items[0].cur, 'TRY');
+  assert.deepEqual([d.cards, d.scores, d.settings.rate], [[], [], null]);
+});
+
+test('sanitize kartları, puanları ve kuru temizler', () => {
+  const d = S.sanitize({
+    cards: [CD, { ...CD }, { ...CD, id: 'c2', limit: 0 }],
+    scores: [SC, { date: '2025-01-01', value: 750 }, { date: '2025-02-01', value: 999 }, { date: '2024-12-01', value: 700 }],
+    settings: { rate: 0.5, rateDate: '2025-01-01' },
+  });
+  assert.deepEqual(d.cards.map((c) => c.id), ['c1']);
+  assert.deepEqual(d.scores, [{ date: '2024-12-01', value: 700 }, { date: '2025-01-01', value: 750 }]);
+  assert.equal(d.settings.rate, null);
+  assert.equal(S.sanitize({ settings: { rate: 40, rateDate: '2025-01-01', rateSrc: 'x' } }).settings.rateSrc, 'api');
 });

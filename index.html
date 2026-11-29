@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Gizlilik: sayfa hiçbir sunucuya bağlanamaz (connect-src 'none'), yalnızca kendi dosyalarını yükler. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Gizlilik: sayfa yalnızca kur sitesine (open.er-api.com, "Kuru güncelle" düğmesiyle) bağlanabilir; verileriniz hiçbir yere gönderilmez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://open.er-api.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,7 +23,8 @@
 
 <!-- ÖZET -->
 <section class="tab" id="tab-summary" data-tab="summary">
-  <header class="large"><h1>Özet</h1></header>
+  <header class="large"><h1>Özet</h1>
+    <button class="txt strong gear" data-go="settings">Ayarlar</button></header>
   <div class="hero">
     <p class="cap">Net servet</p>
     <p class="big" id="net"></p>
@@ -32,6 +33,7 @@
       <div><span class="cap">Varlıklar</span><b id="assets"></b></div>
       <div><span class="cap">Borçlar</span><b id="debts"></b></div>
     </div>
+    <div class="rate"><span id="rate-txt"></span><button type="button" class="link" data-rate>Kuru güncelle</button></div>
   </div>
   <div id="notices"></div>
   <h2 class="gh">Varlık dağılımı</h2>
@@ -53,6 +55,22 @@
   <p class="foot">Değeri güncellemek için dokunun, silmek için sola kaydırın. Her güncelleme o günün kaydı olarak saklanır.</p>
 </section>
 
+<!-- KARTLAR -->
+<section class="tab" id="tab-cards" data-tab="cards" hidden>
+  <header class="large"><h1>Kartlar</h1></header>
+  <div id="cards"></div>
+  <h2 class="gh">Kredi puanı</h2>
+  <div class="group pad">
+    <div class="score-top"><p class="big" id="score"></p><span class="delta" id="score-delta"></span></div>
+    <canvas id="score-chart" class="bars" role="img" aria-label="Kredi puanı geçmişi"></canvas>
+  </div>
+  <div class="group score-in">
+    <label class="cell"><span>Bugünkü puan</span><input id="score-in" inputmode="numeric" maxlength="3" placeholder="300–850" autocomplete="off"></label>
+    <button type="button" class="cell link center" id="score-save">Puanı kaydet</button>
+  </div>
+  <p class="foot">Puanı Credit Karma veya bankanızın uygulamasından bakıp ayda bir girin; uygulama puanı kendisi çekemez. Puanı en çok zamanında ödeme (~%35) ve borç oranı (~%30) etkiler. Oran %30'un altında, mümkünse %10'un altında olsun; bankalar genelde hesap kesim günündeki borcu bildirir.</p>
+</section>
+
 <!-- SABİT ÖDEMELER -->
 <section class="tab" id="tab-pays" data-tab="pays" hidden>
   <header class="large"><h1>Sabit ödemeler</h1></header>
@@ -71,7 +89,13 @@
 
 <!-- AYARLAR -->
 <section class="tab" id="tab-settings" data-tab="settings" hidden>
-  <header class="large"><h1>Ayarlar</h1></header>
+  <header class="large"><h1>Ayarlar</h1><button class="txt" data-go="summary">‹ Özet</button></header>
+  <h2 class="gh">Döviz kuru</h2>
+  <div class="group">
+    <label class="cell"><span>1 $ =</span><input id="rate-in" inputmode="decimal" placeholder="Kur girilmedi" autocomplete="off"><span class="sfx">₺</span></label>
+    <button class="cell link" data-rate>Kuru internetten güncelle</button>
+  </div>
+  <p class="foot" id="rate-info"></p>
   <h2 class="gh">Görünüm</h2>
   <div class="group pad">
     <div class="seg" id="theme" role="radiogroup" aria-label="Tema">
@@ -100,8 +124,8 @@
   <button data-go="summary" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12h8.5"/></svg>Özet</button>
   <button data-go="items"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10.5h17M8 6V4.5h8V6"/></svg>Varlıklar</button>
   <button class="add" id="add" aria-label="Ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-go="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>Kartlar</button>
   <button data-go="pays"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14l2.5 2.5L16 12"/></svg>Sabit</button>
-  <button data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Ayarlar</button>
 </nav>
 
 <!-- EKLE / DÜZENLE PANELİ -->
@@ -116,14 +140,24 @@
     <div class="seg" id="s-kind" role="radiogroup" aria-label="Ne eklenecek">
       <button type="button" data-v="asset">Varlık</button>
       <button type="button" data-v="debt">Borç</button>
-      <button type="button" data-v="pay">Sabit ödeme</button>
+      <button type="button" data-v="card">Kart</button>
+      <button type="button" data-v="pay">Sabit</button>
     </div>
-    <label class="amount"><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Tutar"><span>₺</span></label>
+    <label class="amount"><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Tutar"><span id="s-sym">₺</span></label>
+    <p class="amt-cap" id="s-cap"></p>
+    <div class="seg cur" id="s-cur" role="radiogroup" aria-label="Para birimi">
+      <button type="button" data-v="TRY">₺ Türk lirası</button>
+      <button type="button" data-v="USD">$ Dolar</button>
+    </div>
     <div class="chips" id="s-types" role="radiogroup" aria-label="Tür"></div>
     <div class="group">
       <label class="cell"><span>Ad</span><input name="name" maxlength="40" placeholder="Örn. Vadesiz hesap" autocomplete="off"></label>
       <label class="cell" data-for="qty"><span>Miktar</span><input name="qty" inputmode="decimal" placeholder="İsteğe bağlı (ör. 10)" autocomplete="off"></label>
       <label class="cell" data-for="qty"><span>Birim fiyat (₺)</span><input name="price" inputmode="decimal" placeholder="İsteğe bağlı" autocomplete="off"></label>
+      <label class="cell" data-for="card"><span>Limit</span><input name="limit" inputmode="decimal" placeholder="Örn. 5.000" autocomplete="off"></label>
+      <label class="cell" data-for="card"><span>Hesap kesim günü</span><input name="closeDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
+      <label class="cell" data-for="card"><span>Son ödeme günü</span><input name="dueDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
+      <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>
       <label class="cell" data-for="item"><span>Tarih</span><input name="date" type="date" required></label>
       <label class="cell" data-for="pay"><span>Ayın günü</span><input name="day" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell"><span>Not</span><input name="note" maxlength="200" placeholder="İsteğe bağlı" autocomplete="off"></label>

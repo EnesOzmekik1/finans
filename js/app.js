@@ -15,13 +15,25 @@
   const today = () => calc.todayStr();
   const thisMonth = () => calc.monthKey(today());
   // kind: 'asset' | 'debt' | 'pay'; editing: {kind, id} | null
-  const state = { tab: 'summary', kind: 'asset', type: 'bank', editing: null };
+  const state = { tab: 'summary', kind: 'asset', type: 'bank', cur: 'TRY', editing: null };
 
   // ---- biçimlendirme ----
   const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
   const money0 = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 });
   const num = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 6 });
+  const usd = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'USD' });
+  const usd0 = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
   const fmt = (n) => money.format(n);
+  /** Kendi para biriminde tutar. */
+  const fmtC = (n, cur) => (cur === 'USD' ? usd : money).format(n);
+  const fmtC0 = (n, cur) => (cur === 'USD' ? usd0 : money0).format(n);
+  const rate2 = (r) => r.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pct = (r) => '%' + (r * 100).toLocaleString('tr-TR', { maximumFractionDigits: r < 0.1 ? 1 : 0 });
+  const LEVEL = { great: ['var(--green)', 'Çok iyi'], good: ['var(--pos)', 'İyi'], warn: ['var(--orange)', 'Dikkat'], bad: ['var(--red)', 'Yüksek'] };
+  // Net servet: varlık/borç kalemleri + kart borçları; $ olanlar kayıtlı kurla ₺'ye çevrilir
+  const rate = () => data.settings.rate;
+  const all = () => [...data.items, ...data.cards.map(calc.asDebt)];
+  const hasUsd = () => data.items.some((x) => x.cur === 'USD') || data.cards.some((x) => x.cur === 'USD');
   const neg = (n) => (n < 0 ? '−' : '') + fmt(Math.abs(n));
   const signed = (n) => (n > 0 ? '+' : '') + neg(n);
   const input = (n) => num.format(n); // 48.900 / 2,5 — parseAmount geri okuyabilir
@@ -67,7 +79,7 @@
   });
   /** Değişikliği uygular, kaydeder; "Geri al" için önceki durumu saklar. */
   function change(msg, fn) {
-    const before = { items: data.items, payments: data.payments };
+    const before = { items: data.items, payments: data.payments, cards: data.cards, scores: data.scores };
     fn(); commit();
     toast(msg, { label: 'Geri al', fn: () => { Object.assign(data, before); commit(); } });
   }
@@ -93,36 +105,41 @@
     }
     window.scrollTo(0, 0);
     if (tab === 'summary') drawCharts();
+    if (tab === 'cards') drawScore();
   }
-  document.querySelectorAll('.tabbar [data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
+  document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
 
   // ---- ÖZET ----
   function renderSummary() {
-    const t = today(), nw = calc.netWorthAt(data.items, t), ch = calc.change(data.items, t);
+    const t = today(), nw = calc.netWorthAt(all(), t, rate()), ch = calc.change(all(), t, rate());
     $('net').textContent = neg(nw.net);
     $('net').className = 'big' + (nw.net < 0 ? ' neg' : '');
     $('assets').textContent = fmt(nw.assets);
     $('debts').textContent = fmt(nw.debts);
     const d = $('delta');
-    if (!data.items.length) { d.textContent = 'Başlamak için + ile varlık ekleyin.'; d.className = 'delta'; }
+    if (!data.items.length && !data.cards.length) { d.textContent = 'Başlamak için + ile varlık ekleyin.'; d.className = 'delta'; }
     else if (!ch.hasPrev) { d.textContent = 'Geçen aya ait kayıt yok'; d.className = 'delta'; }
     else {
       d.textContent = `${signed(ch.diff)}${ch.pct === null ? '' : ` (${ch.pct >= 0 ? '+' : '−'}%${Math.abs(ch.pct * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })})`} geçen aya göre`;
       d.className = 'delta ' + (ch.diff > 0 ? 'pos' : ch.diff < 0 ? 'neg' : '');
     }
 
+    const r = rate();
+    $('rate-txt').textContent = r ? `1 $ = ${rate2(r)} ₺ · ${rateAge()}` : hasUsd() ? 'Dolar kuru yok: $ tutarlar hesaba katılmadı' : 'Dolar kuru girilmedi';
+    $('rate-txt').className = !r && hasUsd() ? 'neg' : '';
     const items = calc.upcoming(data.payments, t).filter((u) => !calc.isPaid(u.payment, thisMonth()) && u.days <= 3)
       .map((u) => h('button', { class: 'cell notice', onclick: () => showTab('pays') },
         h('span', { class: 'ic', style: { background: u.overdue ? 'var(--red)' : 'var(--orange)' } }, '!'),
         h('span', {}, `${u.payment.name}: ${fmt(u.payment.amount)}`, h('small', {}, `${dateLabel(u.date)} · ${inDays(u.days)}`))));
+    items.push(...cardNotices(t));
     const lb = data.settings.lastBackup, age = lb ? calc.daysBetween(lb, t) : null;
-    if (data.items.length + data.payments.length >= 3 && (age === null || age > 30))
+    if (data.items.length + data.cards.length + data.payments.length >= 3 && (age === null || age > 30))
       items.push(h('button', { class: 'cell notice', onclick: () => showTab('settings') },
         h('span', { class: 'ic', style: { background: 'var(--accent)' } }, 'i'),
         h('span', {}, 'Yedek almayı unutma', h('small', {}, age === null ? 'Henüz hiç yedek alınmadı' : `Son yedek ${age} gün önce`))));
     fill($('notices'), items.length ? h('div', { class: 'group' }, items) : null);
 
-    const bt = calc.byType(data.items, t);
+    const bt = calc.byType(data.items, t, rate());
     fill($('legend'), bt.map((x) => { const ti = calc.typeInfo(x.type);
       return h('li', {}, dot(ti.color), ti.name, h('span', { class: 'v' }, fmt(x.total)), h('span', { class: 'p' }, '%' + Math.round(x.share * 100))); }));
     $('legend').hidden = !bt.length;
@@ -130,25 +147,26 @@
   }
 
   function drawCharts() {
-    const t = today(), bt = calc.byType(data.items, t);
-    charts.drawPie($('pie'), bt.map((x) => ({ value: x.total, color: calc.typeInfo(x.type).color })), money0.format(calc.netWorthAt(data.items, t).assets), 'Henüz varlık yok');
-    charts.drawBars($('bars'), calc.monthlyNetWorth(data.items, thisMonth(), 12).map((m) => ({ label: charts.monthLabel(m.month), v: m.net })), 'Henüz kayıt yok');
+    const t = today(), bt = calc.byType(data.items, t, rate());
+    charts.drawPie($('pie'), bt.map((x) => ({ value: x.total, color: calc.typeInfo(x.type).color })), money0.format(calc.netWorthAt(data.items, t, rate()).assets), 'Henüz varlık yok');
+    charts.drawBars($('bars'), calc.monthlyNetWorth(all(), thisMonth(), 12, rate()).map((m) => ({ label: charts.monthLabel(m.month), v: m.net })), 'Henüz kayıt yok');
   }
 
   // ---- VARLIKLAR ----
   function itemSub(it) {
     const e = calc.lastEntry(it);
-    const q = e.qty ? `${num.format(e.qty)} × ${fmt(e.price)}` : '';
-    return [q || it.note, ago(e.date)].filter(Boolean).join(' · ');
+    const q = e.qty ? `${num.format(e.qty)} × ${fmtC(e.price, it.cur)}` : '';
+    const tl = it.cur === 'USD' ? (rate() ? '≈ ' + money0.format(calc.toTry(e.value, 'USD', rate())) : 'kur yok') : '';
+    return [q || it.note, tl, ago(e.date)].filter(Boolean).join(' · ');
   }
   function itemRow(it) {
     const ti = calc.typeInfo(it.type), v = calc.lastEntry(it).value, debt = it.kind === 'debt';
     return h('div', { class: 'swipe', 'data-id': it.id },
       h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
-      h('button', { class: 'front', 'aria-label': `${it.name}, ${ti.name}, ${debt ? 'borç ' : ''}${fmt(v)}. Güncellemek için dokunun.` },
+      h('button', { class: 'front', 'aria-label': `${it.name}, ${ti.name}, ${debt ? 'borç ' : ''}${fmtC(v, it.cur)}. Güncellemek için dokunun.` },
         ico(ti.color, initial(ti.name)),
         h('span', { class: 'tx-main' }, h('b', {}, it.name), h('small', {}, itemSub(it))),
-        h('span', { class: 'amt' + (debt ? ' neg' : '') }, (debt ? '−' : '') + fmt(v))));
+        h('span', { class: 'amt' + (debt ? ' neg' : '') }, (debt ? '−' : '') + fmtC(v, it.cur))));
   }
   function renderItems() {
     if (!data.items.length) {
@@ -156,12 +174,100 @@
     }
     const groups = calc.TYPES.map((t) => ({ t, list: data.items.filter((it) => it.type === t.id) })).filter((g) => g.list.length);
     const head = (name, total, debt) => h('h3', { class: 'day' }, h('span', {}, name), h('span', {}, (debt ? '−' : '') + fmt(total)));
-    const sumOf = (list) => calc.round2(list.reduce((a, it) => a + calc.lastEntry(it).value, 0));
+    const sumOf = (list) => calc.round2(list.reduce((a, it) => a + calc.toTry(calc.lastEntry(it).value, it.cur, rate()), 0));
     const debts = data.items.filter((it) => it.kind === 'debt');
     fill($('items'),
       groups.filter((g) => g.t.kind === 'asset').map((g) => [head(g.t.name, sumOf(g.list)), h('div', { class: 'group' }, g.list.map(itemRow))]),
-      debts.length ? [head('Borçlar', sumOf(debts), true), h('div', { class: 'group' }, groups.filter((g) => g.t.kind === 'debt').flatMap((g) => g.list).map(itemRow))] : null);
+      debts.length ? [head('Borçlar (kartlar hariç)', sumOf(debts), true), h('div', { class: 'group' }, groups.filter((g) => g.t.kind === 'debt').flatMap((g) => g.list).map(itemRow))] : null);
   }
+
+  // ---- KARTLAR ----
+  const shortDate = (d) => `${Number(d.slice(8))} ${charts.monthLabel(d.slice(0, 7))}`;
+  const CUR_NAME = { USD: 'ABD kartları ($)', TRY: 'Türkiye kartları (₺)' };
+  const balOf = (c) => calc.lastEntry(c).value;
+  const meter = (ratio) => h('span', { class: 'meter' }, h('i', { style: { width: Math.min(ratio, 1) * 100 + '%', background: LEVEL[calc.utilLevel(ratio)][0] } }));
+
+  /** Hesap kesimi 5 gün içindeyse ve oran %10'u geçiyorsa öneri; son ödemesi 3 gün içinde olan ödenmemişler. */
+  function cardNotices(t) {
+    const out = [];
+    for (const c of data.cards) {
+      const nc = calc.nextClose(c, t), b = balOf(c), r = b / c.limit;
+      if (nc.days <= 5 && r >= 0.1) {
+        out.push(h('button', { class: 'cell notice', onclick: () => showTab('cards') },
+          h('span', { class: 'ic', style: { background: LEVEL[calc.utilLevel(r)][0] } }, '%'),
+          h('span', {}, `${c.name}: hesap kesimi ${inDays(nc.days).toLocaleLowerCase('tr')}`,
+            h('small', {}, `Oran ${pct(r)}. ${fmtC(calc.payDownTo(b, c.limit, 0.09), c.cur)} öderseniz %9 bildirilir.`))));
+      }
+    }
+    const m = thisMonth();
+    for (const u of calc.upcoming(data.cards.map(calc.asPayment), t)) {
+      if (calc.isPaid(u.payment, m) || u.days > 3) continue;
+      out.push(h('button', { class: 'cell notice', onclick: () => showTab('cards') },
+        h('span', { class: 'ic', style: { background: u.overdue ? 'var(--red)' : 'var(--orange)' } }, '!'),
+        h('span', {}, `${u.payment.name}: kart son ödeme günü`, h('small', {}, `${dateLabel(u.date)} · ${inDays(u.days)}`))));
+    }
+    return out;
+  }
+
+  function cardRow(c) {
+    const t = today(), m = thisMonth(), b = balOf(c), r = b / c.limit, lv = calc.utilLevel(r);
+    const nc = calc.nextClose(c, t), paid = calc.isPaid(c, m), due = calc.dueDate({ day: c.dueDay }, paid ? calc.shiftMonth(m, 1) : m);
+    const streak = calc.onTimeStreak(c, t);
+    const tip = r >= 0.1 ? `Kesimden önce ${fmtC(calc.payDownTo(b, c.limit, 0.09), c.cur)} öde → %9` : null;
+    return h('div', { class: 'swipe card' + (paid ? ' paid' : ''), 'data-id': c.id },
+      h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
+      h('div', { class: 'front' },
+        h('button', { class: 'pmain', 'aria-label': `${c.name}, borç ${fmtC(b, c.cur)}, limit ${fmtC(c.limit, c.cur)}, oran ${pct(r)}. Güncellemek için dokunun.` },
+          ico(LEVEL[lv][0], pct(r).replace('%', '')),
+          h('span', { class: 'tx-main' },
+            h('b', {}, c.name),
+            h('small', {}, `${fmtC0(b, c.cur)} / ${fmtC0(c.limit, c.cur)} · ${pct(r)} ${LEVEL[lv][1].toLocaleLowerCase('tr')}`),
+            meter(r),
+            h('small', {}, `Kesim ${shortDate(nc.date)} · Son ödeme ${shortDate(due)}`),
+            h('small', { class: paid ? 'ok' : '' }, paid ? `Bu ay ödendi${streak > 1 ? ` · ${streak} aydır zamanında` : ''}` : streak ? `${streak} aydır zamanında ödendi` : 'Bu ay ödenmedi'),
+            tip ? h('small', { class: 'tip' }, tip) : null)),
+        h('label', { class: 'switch', title: 'Bu ay ödendi' }, h('input', { type: 'checkbox', role: 'switch', checked: paid, 'aria-label': `${c.name} bu ay ödendi` }), h('i'))));
+  }
+
+  function renderCards() {
+    if (!data.cards.length) {
+      fill($('cards'), h('div', { class: 'empty' }, h('b', {}, 'Henüz kart yok'), 'Kredi kartlarınızı + → Kart ile ekleyin. Borç oranınızı, hesap kesim ve son ödeme günlerini burada takip edersiniz.'));
+    } else {
+      const t = today(), age = calc.avgAgeYears(data.cards, t);
+      fill($('cards'), ['USD', 'TRY'].filter((cur) => data.cards.some((c) => c.cur === cur)).map((cur) => {
+        const u = calc.utilization(data.cards, cur, t), lv = calc.utilLevel(u.ratio);
+        return [
+          h('h2', { class: 'gh' }, CUR_NAME[cur]),
+          h('div', { class: 'group pad util' },
+            h('span', { class: 'cap' }, 'Toplam borç oranı'),
+            h('p', { class: 'big', style: { color: LEVEL[lv][0] } }, pct(u.ratio), h('span', { class: 'lvl' }, LEVEL[lv][1])),
+            meter(u.ratio),
+            h('p', { class: 'cap' }, `Borç ${fmtC(u.balance, cur)} / Limit ${fmtC(u.limit, cur)}`)),
+          h('div', { class: 'group cardlist' }, data.cards.filter((c) => c.cur === cur).map(cardRow)),
+        ];
+      }), age !== null ? h('p', { class: 'foot' }, `Ortalama hesap yaşı: ${age.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} yıl. Eski kartları kapatmamak yaşı korur.`) : null);
+    }
+    const sc = data.scores, last = sc[sc.length - 1], prev = sc[sc.length - 2];
+    $('score').textContent = last ? String(last.value) : '—';
+    const sd = $('score-delta');
+    sd.textContent = last ? (prev ? `${last.value - prev.value >= 0 ? '+' : '−'}${Math.abs(last.value - prev.value)} · ` : '') + dateLabel(last.date) : 'Henüz puan girilmedi';
+    sd.className = 'delta' + (prev ? (last.value > prev.value ? ' pos' : last.value < prev.value ? ' neg' : '') : '');
+    if (state.tab === 'cards') drawScore();
+  }
+  function drawScore() {
+    charts.drawLine($('score-chart'), data.scores.slice(-12).map((x) => ({ label: charts.monthLabel(x.date.slice(0, 7)), v: x.value })), 'Puan girince grafik oluşur');
+  }
+  $('cards').addEventListener('change', (e) => {
+    const row = e.target.closest('.swipe'); if (!row) return;
+    data.cards = data.cards.map((c) => (c.id === row.dataset.id ? calc.togglePaid(c, thisMonth()) : c));
+    commit();
+  });
+  $('score-save').addEventListener('click', () => {
+    const v = calc.validateScore({ date: today(), value: $('score-in').value });
+    if (!v.ok) return toast(v.errors.join(' · '));
+    data.scores = calc.upsertEntry(data.scores, v.value);
+    $('score-in').value = ''; commit(); toast('Puan kaydedildi');
+  });
 
   // ---- SABİT ÖDEMELER ----
   function renderPays() {
@@ -245,6 +351,8 @@
   const delPay = (id) => { const p = data.payments.find((x) => x.id === id); if (p) change(`"${p.name}" silindi`, () => { data.payments = calc.remove(data.payments, id); }); };
   swipeList($('items'), delItem, (id) => { const it = data.items.find((x) => x.id === id); if (it) openSheet(it.kind, it); });
   swipeList($('pays'), delPay, (id) => { const p = data.payments.find((x) => x.id === id); if (p) openSheet('pay', p); });
+  const delCard = (id) => { const c = data.cards.find((x) => x.id === id); if (c) change(`"${c.name}" silindi`, () => { data.cards = calc.remove(data.cards, id); }); };
+  swipeList($('cards'), delCard, (id) => { const c = data.cards.find((x) => x.id === id); if (c) openSheet('card', c); });
 
   // ---- EKLE / DÜZENLE PANELİ ----
   const sheet = $('sheet'), F = sheet.elements; // form.name formun adıdır, alanlar elements'ten alınır
@@ -264,34 +372,46 @@
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', hideDialogs));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('scrim').hidden) hideDialogs(); });
 
-  const TITLES = { asset: ['Yeni varlık', 'Varlığı güncelle'], debt: ['Yeni borç', 'Borcu güncelle'], pay: ['Yeni sabit ödeme', 'Sabit ödeme'] };
-  const qtyMode = () => state.kind !== 'pay' && !!calc.typeInfo(state.type).qty;
-  /** Panelin görünür alanlarını tür/kind'e göre ayarlar. */
+  const TITLES = { asset: ['Yeni varlık', 'Varlığı güncelle'], debt: ['Yeni borç', 'Borcu güncelle'], card: ['Yeni kart', 'Kartı güncelle'], pay: ['Yeni sabit ödeme', 'Sabit ödeme'] };
+  const isItem = () => state.kind === 'asset' || state.kind === 'debt';
+  const qtyMode = () => isItem() && !!calc.typeInfo(state.type).qty;
+  const show = (sel, on) => sheet.querySelectorAll(sel).forEach((el) => { el.hidden = !on; });
+  /** Panelin görünür alanlarını kind/tür/para birimine göre ayarlar. */
   function layoutSheet() {
-    const pay = state.kind === 'pay';
-    $('sheet-title').textContent = TITLES[state.kind][state.editing ? 1 : 0];
+    const k = state.kind, pay = k === 'pay', card = k === 'card';
+    $('sheet-title').textContent = TITLES[k][state.editing ? 1 : 0];
     $('s-kind').hidden = !!state.editing;
-    setSeg($('s-kind'), state.kind);
-    $('s-types').hidden = pay;
-    if (!pay) {
-      const types = calc.typesOf(state.kind);
+    setSeg($('s-kind'), k);
+    $('s-types').hidden = !isItem();
+    if (isItem()) {
+      const types = calc.typesOf(k);
       if (!types.some((t) => t.id === state.type)) state.type = types[0].id;
       fill($('s-types'), types.map((t) => h('button', {
         type: 'button', role: 'radio', 'aria-checked': String(t.id === state.type),
         onclick: () => { state.type = t.id; layoutSheet(); },
       }, dot(t.color), t.name)));
     }
-    sheet.querySelectorAll('[data-for="qty"]').forEach((el) => { el.hidden = !qtyMode(); });
-    sheet.querySelector('[data-for="item"]').hidden = pay;
-    sheet.querySelector('[data-for="pay"]').hidden = !pay;
-    F.name.placeholder = pay ? 'Örn. Kira' : state.kind === 'debt' ? 'Örn. Konut kredisi' : { gold: 'Örn. Gram altın', fx: 'Örn. Dolar', stock: 'Örn. Endeks fonu', crypto: 'Örn. Bitcoin', estate: 'Örn. Ev', vehicle: 'Örn. Araba' }[state.type] || 'Örn. Vadesiz hesap';
-    $('s-hint').textContent = qtyMode() ? 'Miktar ve birim fiyat girerseniz değer otomatik hesaplanır. Fiyatı güncel kurdan siz girin.'
-      : pay ? '31 gibi günler kısa aylarda ayın son gününe kayar.' : state.kind === 'debt' ? 'Kalan borç tutarını girin; net servetten düşülür.' : '';
+    if (pay) state.cur = 'TRY';
+    $('s-cur').hidden = pay;
+    setSeg($('s-cur'), state.cur);
+    $('s-sym').textContent = state.cur === 'USD' ? '$' : '₺';
+    $('s-cap').textContent = card ? 'Güncel borç' : pay ? 'Aylık tutar' : k === 'debt' ? 'Kalan borç' : 'Güncel değer';
+    show('[data-for="qty"]', qtyMode());
+    show('[data-for="item"]', !pay);
+    show('[data-for="pay"]', pay);
+    show('[data-for="card"]', card);
+    sheet.querySelector('[data-for="qty"] + [data-for="qty"] span').textContent = `Birim fiyat (${state.cur === 'USD' ? '$' : '₺'})`;
+    F.name.placeholder = pay ? 'Örn. Kira' : card ? 'Örn. Chase Freedom' : k === 'debt' ? 'Örn. Konut kredisi' : { gold: 'Örn. Gram altın', fx: 'Örn. Dolar', stock: 'Örn. Endeks fonu', crypto: 'Örn. Bitcoin', estate: 'Örn. Ev', vehicle: 'Örn. Araba' }[state.type] || 'Örn. Vadesiz hesap';
+    $('s-hint').textContent = qtyMode() ? 'Miktar ve birim fiyat girerseniz değer otomatik hesaplanır. Fiyatı güncel piyasadan siz girin.'
+      : pay ? '31 gibi günler kısa aylarda ayın son gününe kayar.'
+      : card ? 'Borç yoksa 0 yazın. Hesap kesim günü: ekstrenin kesildiği gün (borç bu gün bildirilir). Açılış tarihi ortalama hesap yaşı için.'
+      : k === 'debt' ? 'Kalan borç tutarını girin; net servetten düşülür. Kredi kartları için Kart seçin.' : '';
   }
 
   function openSheet(kind, rec) {
     state.kind = kind; state.editing = rec ? { kind, id: rec.id } : null;
-    if (rec && kind !== 'pay') state.type = rec.type;
+    if (rec && (kind === 'asset' || kind === 'debt')) state.type = rec.type;
+    if (rec && kind !== 'pay') state.cur = rec.cur;
     const e = rec && kind !== 'pay' ? calc.lastEntry(rec) : null;
     F.amount.value = rec ? input(kind === 'pay' ? rec.amount : e.value) : '';
     F.name.value = rec ? rec.name : '';
@@ -300,18 +420,25 @@
     F.price.value = e && e.qty ? input(e.price) : '';
     F.date.value = today();
     F.day.value = kind === 'pay' && rec ? String(rec.day) : '';
+    const cd = kind === 'card' && rec;
+    F.limit.value = cd ? input(rec.limit) : '';
+    F.closeDay.value = cd ? String(rec.closeDay) : '';
+    F.dueDay.value = cd ? String(rec.dueDay) : '';
+    F.opened.value = cd && rec.opened ? rec.opened : '';
     $('s-err').textContent = '';
     $('s-del-wrap').hidden = !rec;
-    $('s-del').textContent = kind === 'pay' ? 'Ödemeyi sil' : kind === 'debt' ? 'Borcu sil' : 'Varlığı sil';
+    $('s-del').textContent = { pay: 'Ödemeyi sil', debt: 'Borcu sil', card: 'Kartı sil', asset: 'Varlığı sil' }[kind];
     const hist = e ? [...rec.history].reverse().slice(0, 12) : [];
     $('s-hist-h').hidden = $('s-hist').hidden = !hist.length;
+    $('s-hist-h').textContent = kind === 'card' ? 'Borç geçmişi' : 'Değer geçmişi';
     fill($('s-hist'), hist.map((x) => h('div', { class: 'cell hist' }, h('span', {}, dateLabel(x.date)),
-      h('span', { class: 'v' }, fmt(x.value), x.qty ? h('small', {}, `${num.format(x.qty)} × ${fmt(x.price)}`) : null))));
+      h('span', { class: 'v' }, fmtC(x.value, rec.cur), kind === 'card' ? h('small', {}, pct(x.value / rec.limit)) : null,
+        x.qty ? h('small', {}, `${num.format(x.qty)} × ${fmtC(x.price, rec.cur)}`) : null))));
     layoutSheet(); sizeAmount();
     showDialog(sheet);
     if (!rec) F.amount.focus();
   }
-  // Tutar alanı yazılan rakam kadar genişler; böylece "₺" ile birlikte ortada kalır
+  // Tutar alanı yazılan rakam kadar genişler; böylece para simgesiyle birlikte ortada kalır
   function sizeAmount() { F.amount.style.width = ((F.amount.value || '0').length + 0.6) + 'ch'; }
   F.amount.addEventListener('input', () => { F.qty.value = F.price.value = ''; sizeAmount(); });
   // Miktar × fiyat → tutar
@@ -321,15 +448,30 @@
   };
   F.qty.addEventListener('input', syncQty);
   F.price.addEventListener('input', syncQty);
-  $('add').addEventListener('click', () => openSheet(state.tab === 'pays' ? 'pay' : state.kind === 'pay' ? 'asset' : state.kind, null));
+  $('add').addEventListener('click', () => {
+    const k = { pays: 'pay', cards: 'card' }[state.tab] || (state.kind === 'pay' || state.kind === 'card' ? 'asset' : state.kind);
+    if (k === 'card' && !state.editing) state.cur = 'USD';
+    openSheet(k, null);
+  });
   $('s-kind').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     state.kind = b.dataset.v; layoutSheet();
   });
+  $('s-cur').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.cur = b.dataset.v; layoutSheet();
+  });
   $('s-del').addEventListener('click', () => {
     const ed = state.editing; hideDialogs();
-    if (ed.kind === 'pay') delPay(ed.id); else delItem(ed.id);
+    ({ pay: delPay, card: delCard }[ed.kind] || delItem)(ed.id);
   });
+
+  /** Yeni değer kaydını geçmişe ekler; değer aynıysa geçmiş değişmez. {history, same} */
+  function withEntry(old, en) {
+    const last = old && calc.lastEntry(old);
+    const same = !!last && last.value === en.value && last.qty === en.qty && last.price === en.price;
+    return { history: same ? old.history : calc.upsertEntry(old ? old.history : [], en), same };
+  }
 
   sheet.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -345,21 +487,63 @@
     const q = qtyMode() && (F.qty.value.trim() || F.price.value.trim());
     const en = calc.validateEntry(q ? { date: F.date.value, qty: F.qty.value, price: F.price.value } : { date: F.date.value, value: F.amount.value });
     if (!en.ok) return err(en);
-    const old = ed && data.items.find((x) => x.id === ed.id);
-    let history = old ? old.history : [];
-    const last = old && calc.lastEntry(old);
-    // Değer değişmediyse yeni kayıt açma (yalnızca ad/tür/not güncellenir)
-    const same = last && last.value === en.value.value && last.qty === en.value.qty && last.price === en.value.price;
-    if (!same) history = calc.upsertEntry(history, en.value);
-    const v = calc.validateItem({ id: ed && ed.id, kind: state.kind, type: state.type, name: F.name.value, note: F.note.value, history });
+    if (state.kind === 'card') {
+      const old = ed && data.cards.find((x) => x.id === ed.id), w = withEntry(old, en.value);
+      const v = calc.validateCard({ id: ed && ed.id, name: F.name.value, cur: state.cur, limit: F.limit.value, closeDay: F.closeDay.value.trim(), dueDay: F.dueDay.value.trim(),
+        opened: F.opened.value || null, note: F.note.value, history: w.history, paid: old ? old.paid : [] });
+      if (!v.ok) return err(v);
+      data.cards = ed ? calc.replace(data.cards, ed.id, v.value) : calc.add(data.cards, v.value);
+      hideDialogs(); commit(); toast(ed ? (w.same ? 'Değişiklik kaydedildi' : 'Borç güncellendi') : 'Kart eklendi');
+      return;
+    }
+    const old = ed && data.items.find((x) => x.id === ed.id), w = withEntry(old, en.value);
+    const v = calc.validateItem({ id: ed && ed.id, kind: state.kind, type: state.type, cur: state.cur, name: F.name.value, note: F.note.value, history: w.history });
     if (!v.ok) return err(v);
     data.items = ed ? calc.replace(data.items, ed.id, v.value) : calc.add(data.items, v.value);
     hideDialogs(); commit();
-    toast(ed ? (same ? 'Değişiklik kaydedildi' : 'Değer güncellendi') : state.kind === 'debt' ? 'Borç eklendi' : 'Varlık eklendi');
+    toast(ed ? (w.same ? 'Değişiklik kaydedildi' : 'Değer güncellendi') : state.kind === 'debt' ? 'Borç eklendi' : 'Varlık eklendi');
+  });
+
+  // ---- KUR ----
+  const rateAge = () => { const d = data.settings.rateDate, n = calc.daysBetween(d, today());
+    return (data.settings.rateSrc === 'manual' ? 'elle, ' : '') + (n <= 0 ? 'bugün' : n === 1 ? 'dün' : `${n} gün önce`); };
+  function setRate(r, src) {
+    data.settings.rate = r; data.settings.rateDate = r ? today() : null; data.settings.rateSrc = r ? src : null;
+    commit();
+  }
+  let fetching = false;
+  /** Yalnızca düğmeyle: open.er-api.com'dan USD→TRY. Hiçbir kullanıcı verisi gönderilmez. */
+  async function fetchRate() {
+    if (fetching) return;
+    fetching = true;
+    document.querySelectorAll('[data-rate]').forEach((b) => { b.disabled = true; });
+    toast('Kur alınıyor…');
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error('Sunucu yanıt vermedi (' + res.status + ')');
+      const r = calc.parseRate(await res.json());
+      setRate(r, 'api'); toast(`Kur güncellendi: 1 $ = ${rate2(r)} ₺`);
+    } catch (err) {
+      toast('Kur alınamadı' + (navigator.onLine === false ? ': internet yok' : ': ' + err.message) + (rate() ? '. Son kur kullanılıyor.' : ''));
+    } finally {
+      fetching = false;
+      document.querySelectorAll('[data-rate]').forEach((b) => { b.disabled = false; });
+    }
+  }
+  document.querySelectorAll('[data-rate]').forEach((b) => b.addEventListener('click', fetchRate));
+  $('rate-in').addEventListener('change', () => {
+    const raw = $('rate-in').value.trim();
+    if (!raw) return setRate(null, null);
+    const r = calc.parseAmount(raw);
+    if (!(r > 1 && r < 10000)) { toast('Geçerli bir kur girin (ör. 50,79)'); return renderSettings(); }
+    setRate(calc.round2(r * 100) / 100, 'manual'); toast('Kur kaydedildi');
   });
 
   // ---- AYARLAR ----
   function renderSettings() {
+    if (document.activeElement !== $('rate-in')) $('rate-in').value = rate() ? rate2(rate()) : '';
+    $('rate-info').textContent = (rate() ? `Son güncelleme: ${rateAge()}. ` : '') +
+      'Dolar varlıklar ve $ kart borçları net servete bu kurla ₺ olarak eklenir. "Güncelle" yalnızca kuru sorar; verileriniz gönderilmez.';
     const lb = data.settings.lastBackup, age = lb ? calc.daysBetween(lb, today()) : null;
     $('backup-info').textContent = (age === null ? 'Henüz yedek alınmadı.' : age === 0 ? 'Son yedek: bugün.' : `Son yedek: ${age} gün önce.`) +
       ' Yedek dosyasını Dosyalar\'a veya iCloud Drive\'a kaydedin.';
@@ -371,10 +555,10 @@
 
   // Dışa aktar: iPhone'da paylaşım menüsü (Dosyalar'a kaydet, AirDrop...), yoksa indirme
   $('export').addEventListener('click', async () => {
-    if (!data.items.length && !data.payments.length) return toast('Yedeklenecek veri yok');
+    if (!data.items.length && !data.payments.length && !data.cards.length) return toast('Yedeklenecek veri yok');
     const name = `finans-yedek-${today()}.json`;
     const file = new File([S.toBackup(data, today())], name, { type: 'application/json' });
-    const done = () => { data.settings.lastBackup = today(); commit(); toast(`Yedek hazır: ${data.items.length} kalem, ${data.payments.length} ödeme`); };
+    const done = () => { data.settings.lastBackup = today(); commit(); toast(`Yedek hazır: ${data.items.length} kalem, ${data.cards.length} kart, ${data.payments.length} ödeme`); };
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name }); done(); }
       catch (err) { if (err.name !== 'AbortError') toast('Paylaşılamadı: ' + err.message); }
@@ -392,10 +576,10 @@
     if (f.size > 5e6) return toast('Dosya çok büyük (en çok 5 MB)');
     let r;
     try { r = S.parseBackup(await f.text()); } catch (err) { return toast('Yüklenemedi: ' + err.message); }
-    if ((data.items.length || data.payments.length) &&
-      !confirm(`Mevcut veriler (${data.items.length} kalem, ${data.payments.length} ödeme) yedektekilerle değiştirilecek. Devam edilsin mi?`)) return;
-    change(`${r.items.length} kalem, ${r.payments.length} ödeme yüklendi` + (r.dropped ? ` (${r.dropped} hatalı kayıt atlandı)` : ''),
-      () => { data.items = r.items; data.payments = r.payments; });
+    if ((data.items.length || data.payments.length || data.cards.length) &&
+      !confirm(`Mevcut veriler (${data.items.length} kalem, ${data.cards.length} kart, ${data.payments.length} ödeme) yedektekilerle değiştirilecek. Devam edilsin mi?`)) return;
+    change(`${r.items.length} kalem, ${r.cards.length} kart, ${r.payments.length} ödeme yüklendi` + (r.dropped ? ` (${r.dropped} hatalı kayıt atlandı)` : ''),
+      () => { data.items = r.items; data.payments = r.payments; data.cards = r.cards; data.scores = r.scores; });
   });
 
   $('sample').addEventListener('click', () => {
@@ -407,29 +591,40 @@
       { kind: 'asset', type: 'bank', name: 'Vadesiz hesap', history: series((i) => ({ value: 18000 + i * 1500 + (i % 3) * 700 })) },
       { kind: 'asset', type: 'cash', name: 'Cüzdan', history: [{ date: dates[0], value: 1500 }] },
       { kind: 'asset', type: 'gold', name: 'Gram altın', history: series((i) => ({ qty: 10 + (i >= 6 ? 5 : 0), price: 2600 + i * 60 })) },
-      { kind: 'asset', type: 'fx', name: 'Dolar', note: 'Kasada', history: series((i) => ({ qty: 1000, price: 32 + i * 0.4 })) },
+      { kind: 'asset', type: 'fx', cur: 'USD', name: 'ABD banka hesabı', history: series((i) => ({ value: 2500 + i * 150 })) },
       { kind: 'asset', type: 'stock', name: 'Endeks fonu', history: series((i) => ({ value: 20000 + i * 1200 - (i === 7 ? 4000 : 0) })) },
       { kind: 'asset', type: 'vehicle', name: 'Araba', history: series((i) => ({ value: 650000 - i * 5000 })) },
       { kind: 'debt', type: 'loan', name: 'Taşıt kredisi', history: series((i) => ({ value: 180000 - i * 9000 })) },
-      { kind: 'debt', type: 'card', name: 'Kredi kartı', history: [{ date: dates[11], value: 7400 }] },
     ];
     const items = raw.map(calc.validateItem).filter((r) => r.ok).map((r) => r.value);
+    const paidMonths = (n) => Array.from({ length: n }, (_, i) => calc.shiftMonth(cur, -i - 1));
+    const cards = [
+      { name: 'Chase Freedom', cur: 'USD', limit: 5000, closeDay: 3, dueDay: 28, opened: '2021-06-01', history: series((i) => ({ value: 1800 - i * 100 })), paid: paidMonths(10) },
+      { name: 'Discover it', cur: 'USD', limit: 3000, closeDay: 12, dueDay: 7, opened: '2023-02-15', history: series((i) => ({ value: 400 + (i % 3) * 120 })), paid: [cur, ...paidMonths(11)] },
+      { name: 'Bonus Kart', cur: 'TRY', limit: 60000, closeDay: 20, dueDay: 30, opened: '2019-09-01', history: series((i) => ({ value: 12000 + i * 900 })), paid: paidMonths(6) },
+    ].map(calc.validateCard).filter((r) => r.ok).map((r) => r.value);
+    const scores = dates.map((date, i) => ({ date, value: 690 + i * 5 - (i === 4 ? 12 : 0) }));
     const pays = [['Kira', 15000, 1], ['Taşıt kredisi taksiti', 9000, 10], ['Elektrik', 900, 20], ['İnternet', 450, 28], ['Telefon', 350, 31]]
       .map(([name, amount, day]) => calc.validatePayment({ name, amount, day, paid: day < Number(t.slice(8)) ? [cur] : [] })).filter((r) => r.ok).map((r) => r.value);
-    change(`${items.length} örnek kalem, ${pays.length} örnek ödeme eklendi`, () => { data.items = [...data.items, ...items]; data.payments = [...data.payments, ...pays]; });
+    change(`Örnek veri: ${items.length} kalem, ${cards.length} kart, ${pays.length} ödeme`, () => {
+      data.items = [...data.items, ...items]; data.payments = [...data.payments, ...pays]; data.cards = [...data.cards, ...cards];
+      data.scores = scores.reduce((acc, x) => calc.upsertEntry(acc, x), data.scores);
+    });
+    if (!rate()) setRate(50.79, 'manual');
   });
   $('wipe').addEventListener('click', () => {
-    if (!confirm('Tüm varlıklar, borçlar ve sabit ödemeler silinecek. Devam edilsin mi?')) return;
-    change('Tüm veri silindi', () => { data.items = []; data.payments = []; });
+    if (!confirm('Tüm varlıklar, borçlar, kartlar, puanlar ve sabit ödemeler silinecek. Devam edilsin mi?')) return;
+    change('Tüm veri silindi', () => { data.items = []; data.payments = []; data.cards = []; data.scores = []; });
   });
 
   // ---- render ----
   function render() {
-    applyTheme(); renderSummary(); renderItems(); renderPays(); renderSettings();
+    applyTheme(); renderSummary(); renderItems(); renderCards(); renderPays(); renderSettings();
   }
   let raf;
-  window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => state.tab === 'summary' && drawCharts()); });
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => state.tab === 'summary' && drawCharts());
+  window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(redraw); });
+  const redraw = () => { if (state.tab === 'summary') drawCharts(); if (state.tab === 'cards') drawScore(); };
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
   // Uygulama arka plandan dönünce (ör. ertesi gün / yeni ay) "bugün", "ödendi" durumlarını tazele
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 

@@ -1,8 +1,8 @@
 # Finans
 
-iPhone için kişisel **net servet (varlık/borç) ve aylık sabit ödeme** takip uygulaması. Saf HTML/CSS/JS ile yazıldı, harici kütüphane kullanmaz. Safari'de "Ana Ekrana Ekle" ile kurulur ve internetsiz çalışır.
+iPhone için kişisel **net servet (varlık/borç), kredi kartı (borç oranı, kredi puanı) ve aylık sabit ödeme** takip uygulaması. Saf HTML/CSS/JS ile yazıldı, harici kütüphane kullanmaz. Safari'de "Ana Ekrana Ekle" ile kurulur ve internetsiz çalışır.
 
-**Gizlilik:** Veriler yalnızca telefonun içinde (`localStorage`) saklanır. Sayfanın güvenlik kuralı (Content-Security-Policy, `connect-src 'none'`) hiçbir sunucuya bağlantı kurulmasına izin vermez.
+**Gizlilik:** Veriler yalnızca telefonun içinde (`localStorage`) saklanır. Sayfanın güvenlik kuralı (Content-Security-Policy) yalnızca kur sitesine (`open.er-api.com`) bağlanmaya izin verir; bu bağlantı yalnızca "Kuru güncelle" düğmesine basınca kurulur ve hiçbir kullanıcı verisi göndermez.
 
 ## iPhone'a kurulum
 1. Uygulamayı HTTPS bir adrese yükleyin (ör. GitHub Pages).
@@ -13,14 +13,18 @@ iPhone için kişisel **net servet (varlık/borç) ve aylık sabit ödeme** taki
 Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın verisinden ayrıdır. Kayıtlarınızı ana ekran uygulamasına girin.
 
 ## Özellikler
-- **Özet:** büyük net servet (varlıklar − borçlar), geçen ayın sonuna göre ₺ ve % değişim, türe göre halka grafik, son 12 ayın net serveti (çubuk), yaklaşan ödeme ve yedek hatırlatması.
+- **Özet:** büyük net servet (₺; $ kalemler kurla çevrilir), dolar kuru ve "Kuru güncelle" düğmesi, (varlıklar − borçlar), geçen ayın sonuna göre ₺ ve % değişim, türe göre halka grafik, son 12 ayın net serveti (çubuk), yaklaşan ödeme ve yedek hatırlatması.
 - **Varlıklar:** Nakit, Banka, Altın, Döviz, Hisse/Fon, Kripto, Gayrimenkul, Araç, Diğer; borçlar (Kredi, Kredi kartı, Diğer borç) ayrı grupta.
   - Dokununca değer güncellenir; her güncelleme o günün kaydı olur (aynı gün tekrar güncellenirse üzerine yazılır), değer geçmişi panelde görünür.
   - Altın/döviz/hisse/kripto için isteğe bağlı **miktar × birim fiyat** (ör. 10 gr × 3.000 ₺ → 30.000 ₺). Fiyatlar elle girilir; uygulama internetten fiyat çekmez.
   - **Sola kaydırınca silme**, ardından "Geri al".
-- **＋ paneli:** Varlık · Borç · Sabit ödeme seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
+- **Kartlar:** ABD ($) ve Türkiye (₺) kartları ayrı gruplarda, her biri kendi para biriminde.
+  - Kart başına ve toplam borç oranı (borç ÷ limit): %10 altı çok iyi, %30 altı iyi, %50 altı dikkat, üstü yüksek.
+  - Hesap kesim ve son ödeme günü; kesimden önce "şu kadar öde → %9 bildirilsin" önerisi; "bu ay ödendi" anahtarı ve ardışık zamanında ödeme sayısı; ortalama hesap yaşı.
+  - Kredi puanı: ayda bir elle girilir (Credit Karma / banka), çizgi grafik.
+- **＋ paneli:** Varlık · Borç · Kart · Sabit seçimi, ₺/$ seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
 - **Sabit:** aylık toplam, bu ay ödenen/kalan, sıradaki ödeme, ayın gününe göre liste, "bu ay ödendi" anahtarı (her ay sıfırlanır). 31 gibi günler kısa aylarda ayın son gününe kayar.
-- **Ayarlar:** tema (Otomatik/Açık/Koyu), JSON yedek (iPhone paylaşım menüsüyle Dosyalar/iCloud/AirDrop), yedekten geri yükleme, örnek veri, tüm veriyi silme (geri alınabilir).
+- **Ayarlar** (Özet'in sağ üstünden): dolar kuru (internetten veya elle), tema (Otomatik/Açık/Koyu), JSON yedek (iPhone paylaşım menüsüyle Dosyalar/iCloud/AirDrop), yedekten geri yükleme, örnek veri, tüm veriyi silme (geri alınabilir).
 - **iPhone uyumu:** güvenli alan boşlukları, en az 44pt dokunma alanları, ≥16px girdiler, karanlık mod.
 
 Veriler `localStorage`'da `ft.v2` anahtarındadır. Eski gelir/gider sürümünün (`ft.data.v1`) verisi taşınmaz.
@@ -41,7 +45,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 31 test, bağımlılık yok (Node 18+)
+node --test tests/        # 45 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.
@@ -49,4 +53,4 @@ node tools/icons.js       # ikonları yeniden üret
 - `app.js` ve canvas çizimi için otomatik test yok; bu kısımlar 393×852 (iPhone 14 Pro) boyutunda tarayıcıda denendi.
 
 ## Sınırlar
-Tek para birimi (₺), otomatik kur/fiyat yok, cihazlar arası eşitleme yok, Face ID kilidi yok.
+Para birimi ₺ ve $ (kur günde bir güncellenen kaynaktan), altın/hisse fiyatı elle, cihazlar arası eşitleme yok, Face ID kilidi yok.

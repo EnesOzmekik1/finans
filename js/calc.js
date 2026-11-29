@@ -56,11 +56,22 @@
     { id: 'vehicle', kind: 'asset', name: 'Araç', color: '#30b0c7' },
     { id: 'other', kind: 'asset', name: 'Diğer', color: '#8e8e93' },
     { id: 'loan', kind: 'debt', name: 'Kredi', color: '#ff3b30' },
-    { id: 'card', kind: 'debt', name: 'Kredi kartı', color: '#ff6961' },
+    { id: 'card', kind: 'debt', name: 'Kredi kartı', color: '#ff6961', hidden: true }, // kartlar artık Kartlar bölümünde
     { id: 'debt-other', kind: 'debt', name: 'Diğer borç', color: '#c7254e' },
   ];
   const typeInfo = (id) => TYPES.find((t) => t.id === id) || TYPES.find((t) => t.id === 'other');
-  const typesOf = (kind) => TYPES.filter((t) => t.kind === kind);
+  const typesOf = (kind) => TYPES.filter((t) => t.kind === kind && !t.hidden);
+
+  // ---- Para birimi ----
+  const CURS = ['TRY', 'USD'];
+  /** ₺ karşılığı; $ için kur yoksa 0 (hesaba katılamaz). */
+  const toTry = (v, cur, rate) => (cur === 'USD' ? (rate > 0 ? round2(v * rate) : 0) : v);
+  /** open.er-api.com yanıtından USD→TRY kuru; geçersizse Error. */
+  function parseRate(json) {
+    const r = json && json.result === 'success' && json.rates && Number(json.rates.TRY);
+    if (!(r > 1 && r < 10000)) throw new Error('Kur yanıtı geçersiz');
+    return Math.round(r * 1e4) / 1e4;
+  }
 
   // ---- Değer kaydı ----
   /** {date, value} ya da {date, qty, price} → {ok, errors, value:{date, value, qty?, price?}} */
@@ -106,7 +117,7 @@
     }
     if (!history.length) errors.push('Geçerli bir değer girilmeli');
     if (errors.length) return { ok: false, errors };
-    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), kind, type: r.type, name, note: String(r.note || '').trim().slice(0, 200), history } };
+    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), kind, type: r.type, cur: r.cur === 'USD' ? 'USD' : 'TRY', name, note: String(r.note || '').trim().slice(0, 200), history } };
   }
 
   const lastEntry = (item) => item.history[item.history.length - 1];
@@ -119,23 +130,24 @@
   }
 
   /** {assets, debts, net} — borçlar pozitif toplanır, nette düşülür. */
-  function netWorthAt(items, date) {
+  /** list: varlık/borç kalemleri (+ asDebt(kart)); $ kalemler rate ile ₺'ye çevrilir. */
+  function netWorthAt(items, date, rate) {
     let assets = 0, debts = 0;
-    for (const it of items) { const v = valueAt(it, date); if (it.kind === 'debt') debts += v; else assets += v; }
+    for (const it of items) { const v = toTry(valueAt(it, date), it.cur, rate); if (it.kind === 'debt') debts += v; else assets += v; }
     return { assets: round2(assets), debts: round2(debts), net: round2(assets - debts) };
   }
 
   /** endMonth dahil geriye doğru n ay; her ayın son günündeki net servet (eskiden yeniye). */
-  function monthlyNetWorth(items, endMonth, n) {
+  function monthlyNetWorth(items, endMonth, n, rate) {
     const out = [];
-    for (let i = n - 1; i >= 0; i--) { const m = shiftMonth(endMonth, -i); out.push({ month: m, net: netWorthAt(items, monthEnd(m)).net }); }
+    for (let i = n - 1; i >= 0; i--) { const m = shiftMonth(endMonth, -i); out.push({ month: m, net: netWorthAt(items, monthEnd(m), rate).net }); }
     return out;
   }
 
   /** Varlıkların türe göre dağılımı (borçlar hariç), büyükten küçüğe. */
-  function byType(items, date) {
+  function byType(items, date, rate) {
     const map = new Map();
-    for (const it of items) if (it.kind === 'asset') map.set(it.type, (map.get(it.type) || 0) + valueAt(it, date));
+    for (const it of items) if (it.kind === 'asset') map.set(it.type, (map.get(it.type) || 0) + toTry(valueAt(it, date), it.cur, rate));
     const total = [...map.values()].reduce((a, b) => a + b, 0);
     return [...map].filter(([, v]) => v > 0)
       .map(([type, v]) => ({ type, total: round2(v), share: total ? v / total : 0 }))
@@ -143,9 +155,9 @@
   }
 
   /** Bugünkü net servet vs geçen ayın son günü. pct: önceki 0 ise null. */
-  function change(items, today) {
+  function change(items, today, rate) {
     const prevDate = monthEnd(shiftMonth(monthKey(today), -1));
-    const now = netWorthAt(items, today).net, prev = netWorthAt(items, prevDate).net;
+    const now = netWorthAt(items, today, rate).net, prev = netWorthAt(items, prevDate, rate).net;
     const hasPrev = items.some((it) => it.history.length && it.history[0].date <= prevDate);
     const diff = round2(now - prev);
     return { now, prev, diff, pct: hasPrev && prev !== 0 ? diff / Math.abs(prev) : null, hasPrev };
@@ -190,6 +202,81 @@
     return { total, paid, left: round2(total - paid) };
   }
 
+  // ---- Kredi kartları ----
+  const dayOk = (d) => Number.isInteger(d) && d >= 1 && d <= 31;
+  /** Kart: ad, para birimi, limit, borç geçmişi (history), kesim/son ödeme günü, açılış tarihi, ödendi ayları. */
+  function validateCard(raw) {
+    const errors = [];
+    const r = raw || {};
+    const name = String(r.name ?? '').trim().slice(0, 40);
+    if (!name) errors.push('Ad boş olamaz');
+    const limit = parseAmount(r.limit);
+    if (!(limit > 0) || limit > 1e12) errors.push('Limit sıfırdan büyük olmalı');
+    const closeDay = Number(r.closeDay), dueDay = Number(r.dueDay);
+    if (!dayOk(closeDay)) errors.push('Hesap kesim günü 1–31 olmalı');
+    if (!dayOk(dueDay)) errors.push('Son ödeme günü 1–31 olmalı');
+    if (r.opened && !isDate(r.opened)) errors.push('Açılış tarihi geçersiz');
+    let history = [];
+    for (const e of Array.isArray(r.history) ? r.history : []) {
+      const v = validateEntry({ date: e && e.date, value: e && e.value });
+      if (v.ok) history = upsertEntry(history, v.value);
+    }
+    if (!history.length) errors.push('Güncel borç girilmeli (borç yoksa 0)');
+    if (errors.length) return { ok: false, errors };
+    const paid = [...new Set((Array.isArray(r.paid) ? r.paid : []).filter(isMonth))].sort();
+    return { ok: true, errors, value: {
+      id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, cur: r.cur === 'USD' ? 'USD' : 'TRY', limit: round2(limit),
+      closeDay, dueDay, opened: r.opened || null, note: String(r.note || '').trim().slice(0, 200), history, paid,
+    } };
+  }
+  /** Kartı net servet hesabı için borç kalemine çevirir. */
+  const asDebt = (c) => ({ kind: 'debt', type: 'card', cur: c.cur, history: c.history });
+
+  /** Borç oranı seviyesi: <%10 çok iyi, <%30 iyi, <%50 dikkat, üstü yüksek. */
+  const utilLevel = (ratio) => (ratio < 0.1 ? 'great' : ratio < 0.3 ? 'good' : ratio < 0.5 ? 'warn' : 'bad');
+  /** Bir para birimindeki kartların toplam borç/limit oranı. */
+  function utilization(cards, cur, date) {
+    let balance = 0, limit = 0;
+    for (const c of cards) if (c.cur === cur) { balance += valueAt(c, date); limit += c.limit; }
+    return { balance: round2(balance), limit: round2(limit), ratio: limit ? balance / limit : 0 };
+  }
+  /** Oranı target'ın altına indirmek için ödenecek tutar (0 = gerek yok). */
+  const payDownTo = (balance, limit, target) => Math.max(0, Math.ceil((balance - target * limit) * 100) / 100);
+
+  /** Sıradaki hesap kesim tarihi (bugün dahil) ve kalan gün. */
+  function nextClose(card, today) {
+    const m = monthKey(today);
+    let date = dueDate({ day: card.closeDay }, m);
+    if (date < today) date = dueDate({ day: card.closeDay }, shiftMonth(m, 1));
+    return { date, days: daysBetween(today, date) };
+  }
+  /** Son ödeme takibi için sabit ödeme şekli (upcoming/isPaid ile çalışır). */
+  const asPayment = (c) => ({ id: c.id, name: c.name, amount: 0, day: c.dueDay, paid: c.paid });
+
+  /** Ard arda zamanında ödenen ay sayısı: bu ay ödendiyse bu aydan, değilse geçen aydan geriye. */
+  function onTimeStreak(card, today) {
+    let m = monthKey(today);
+    if (!card.paid.includes(m)) m = shiftMonth(m, -1);
+    let n = 0;
+    while (card.paid.includes(m)) { n++; m = shiftMonth(m, -1); }
+    return n;
+  }
+  /** Açılış tarihi girilen kartların ortalama yaşı (yıl); yoksa null. */
+  function avgAgeYears(cards, today) {
+    const ds = cards.filter((c) => c.opened && c.opened <= today).map((c) => daysBetween(c.opened, today));
+    return ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length / 365.25 : null;
+  }
+
+  // ---- Kredi puanı (elle girilir) ----
+  function validateScore(raw) {
+    const r = raw || {};
+    const value = Number(String(r.value ?? '').trim());
+    const errors = [];
+    if (!isDate(r.date)) errors.push('Tarih geçersiz');
+    if (!Number.isInteger(value) || value < 300 || value > 850) errors.push('Puan 300–850 arasında bir tam sayı olmalı');
+    return errors.length ? { ok: false, errors } : { ok: true, errors, value: { date: r.date, value } };
+  }
+
   // Değişmez liste işlemleri
   const add = (list, x) => [...list, x];
   const replace = (list, id, x) => list.map((t) => (t.id === id ? { ...x, id } : t));
@@ -197,8 +284,9 @@
 
   const api = {
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
-    TYPES, typeInfo, typesOf, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
+    TYPES, typeInfo, typesOf, CURS, toTry, parseRate, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
+    validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

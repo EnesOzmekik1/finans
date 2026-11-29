@@ -90,6 +90,32 @@
         if (series.length <= 6 || i % 2 === (series.length - 1) % 2) ctx.fillText(s.label, x, h - padB + 5);
       });
     };
+
+    /** Çizgi grafik (kredi puanı). points: [{label, v}]; eksen verinin aralığına göre. */
+    api.drawLine = function (canvas, points, emptyMsg) {
+      const { ctx, w, h } = setup(canvas);
+      if (!points.length) return empty(ctx, w, h, emptyMsg || 'Veri yok');
+      const vs = points.map((p) => p.v);
+      let lo = Math.floor((Math.min(...vs) - 10) / 50) * 50, hi = Math.ceil((Math.max(...vs) + 10) / 50) * 50;
+      if (hi === lo) hi = lo + 50;
+      const padL = 36, padB = 20, padT = 8, padR = 18, ph = h - padB - padT, pw = w - padL - padR;
+      const x = (i) => padL + (points.length === 1 ? pw / 2 : (pw * i) / (points.length - 1));
+      const y = (v) => padT + ((hi - v) / (hi - lo)) * ph;
+      ctx.strokeStyle = css('--sep'); ctx.fillStyle = css('--label2'); ctx.lineWidth = 1; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (const v of [lo, (lo + hi) / 2, hi]) {
+        const yy = Math.round(y(v)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+        ctx.fillText(String(Math.round(v)), padL - 6, yy);
+      }
+      ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath();
+      points.forEach((p, i) => (i ? ctx.lineTo(x(i), y(p.v)) : ctx.moveTo(x(i), y(p.v))));
+      ctx.stroke();
+      ctx.fillStyle = css('--accent');
+      points.forEach((p, i) => { ctx.beginPath(); ctx.arc(x(i), y(p.v), 3.5, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = css('--label2'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      const step = Math.ceil(points.length / 6);
+      points.forEach((p, i) => { if ((points.length - 1 - i) % step === 0) ctx.fillText(p.label, x(i), h - padB + 5); });
+    };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -10,6 +10,14 @@
 ## v3 — Otomatik güncelleme (2026-11-29)
 - [x] Yeni sürüm devralınca sayfa bir kez yenilenir (ilk kurulumda değil); arka plandan dönüşte güncelleme sorulur. Yerelde denendi: yenileme 1 kez, döngü yok, konsol temiz. Yayın `43fbb7b`.
 
+## v4 — Kartlar + kur (2026-11-29)
+- [x] calc: ₺/$ (`toTry`, `parseRate`), kart (`validateCard`, `utilization`, `utilLevel`, `payDownTo`, `nextClose`, `onTimeStreak`, `avgAgeYears`), puan (`validateScore`); eski "Kredi kartı" borç türü gizli ama geçerli
+- [x] store: `cards`, `scores`, `settings.rate/rateDate/rateSrc`; v2 verisi sorunsuz yüklenir; yedek kart+puan içerir
+- [x] Arayüz: Kartlar sekmesi, ₺/$ seçimi, Ayarlar Özet'in sağ üstünde, kur satırı + "Kuru güncelle", puan çizgi grafiği
+- [x] CSP `connect-src https://open.er-api.com`; başka site engelli (denendi)
+- [x] 393×852 açık/koyu doğrulandı: kart ekleme/hata, ₺ kart, $ varlık, elle kur, internetten kur (50,79), ödendi anahtarı, konsol temiz; 45 test
+- Düzeltilen: güneşe benzeyen dişli → "Ayarlar" yazısı; ABD kartları üstte; uzun tarih satırı kısaltıldı; ödenmiş kartta sonraki ayın son ödeme günü; puan grafiğinde son etiket kesiliyordu; koyu temada seçili segment görünmüyordu; kur 4 hane gösteriliyordu → 2.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

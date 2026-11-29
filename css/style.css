@@ -193,3 +193,33 @@ canvas.bars { width: 100%; height: 150px; display: block; }
 #s-hist-h { margin-top: 26px; }
 .sheet .cell > span:first-child { white-space: nowrap; }
 .hist .v small { display: block; font-size: 13px; }
+
+/* v3: kur, kartlar, puan */
+header.large .gear { padding-bottom: 4px; }
+.cardlist { margin-top: 10px; }
+header.large .txt { padding-bottom: 4px; }
+.rate { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--label2); }
+.rate .neg { color: var(--neg); }
+.rate button { font-size: 13px; min-height: 32px; }
+button:disabled { opacity: .45; }
+.sfx { flex: none; color: var(--label2); }
+.amt-cap { text-align: center; font-size: 13px; color: var(--label2); margin: -12px 0 12px; }
+.sheet .body > .seg.cur { margin: 0 16px 16px; }
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--fill); margin: 6px 0 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 3px; }
+.util .big { margin: 0 0 6px; display: flex; align-items: baseline; gap: 10px; }
+.util .lvl { font-size: 17px; font-weight: 600; }
+.util .cap:last-child { margin-top: 6px; }
+.swipe.card .front { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
+.swipe.card .pmain { align-items: flex-start; }
+.swipe.card .ico { font-size: 12px; letter-spacing: -.03em; }
+.swipe.card .tx-main small { white-space: normal; font-size: 13px; }
+.swipe.card.paid .tx-main small { color: var(--label2); }
+.swipe.card .tx-main small.ok { color: var(--pos); }
+.swipe.card .tx-main small.tip { color: var(--orange); font-weight: 500; }
+.swipe.card .switch { margin-top: 4px; }
+.score-top { display: flex; align-items: baseline; gap: 10px; }
+.score-top .big { margin: 0 0 8px; }
+.score-top .delta { margin: 0; }
+.score-in { margin-top: 12px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { background: #636366; } }

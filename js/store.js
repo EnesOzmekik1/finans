@@ -6,7 +6,11 @@
   const KEY = 'ft.v2';
   const APP = 'finans';
 
-  const defaults = () => ({ v: 2, items: [], payments: [], settings: { theme: 'auto', lastBackup: null } });
+  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null } });
+
+  /** Puanlar: geçerliler, tarih başına bir (son yazılan), sıralı. */
+  const cleanScores = (list) => (Array.isArray(list) ? list : []).map(calc.validateScore).filter((r) => r.ok)
+    .reduce((acc, r) => calc.upsertEntry(acc, r.value), []);
 
   /** Geçerli kayıtları süzer, tekrar eden id'leri atar. */
   function clean(list, validate) {
@@ -20,14 +24,19 @@
     if (!raw || typeof raw !== 'object') return d;
     d.items = clean(raw.items, calc.validateItem);
     d.payments = clean(raw.payments, calc.validatePayment);
+    d.cards = clean(raw.cards, calc.validateCard);
+    d.scores = cleanScores(raw.scores);
     const s = raw.settings || {};
+    if (Number(s.rate) > 1 && Number(s.rate) < 10000 && calc.isDate(s.rateDate)) {
+      Object.assign(d.settings, { rate: Number(s.rate), rateDate: s.rateDate, rateSrc: s.rateSrc === 'manual' ? 'manual' : 'api' });
+    }
     if (['light', 'dark', 'auto'].includes(s.theme)) d.settings.theme = s.theme;
     if (calc.isDate(s.lastBackup)) d.settings.lastBackup = s.lastBackup;
     return d;
   }
 
   /** Yedek dosyasının metni (okunaklı JSON). */
-  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments }, null, 1);
+  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores }, null, 1);
 
   /** Yedek metnini okur; geçersizse Error fırlatır. Ayarlar (tema) korunur, çağıran birleştirir. */
   function parseBackup(text) {
@@ -35,8 +44,9 @@
     try { o = JSON.parse(text); } catch (e) { throw new Error('Dosya JSON değil'); }
     if (!o || o.app !== APP || o.v !== 2) throw new Error('Bu bir Finans v2 yedeği değil');
     const d = sanitize(o);
-    const dropped = (Array.isArray(o.items) ? o.items.length : 0) + (Array.isArray(o.payments) ? o.payments.length : 0) - d.items.length - d.payments.length;
-    return { items: d.items, payments: d.payments, dropped };
+    const n = (k) => (Array.isArray(o[k]) ? o[k].length : 0);
+    const dropped = n('items') + n('payments') + n('cards') + n('scores') - d.items.length - d.payments.length - d.cards.length - d.scores.length;
+    return { items: d.items, payments: d.payments, cards: d.cards, scores: d.scores, dropped };
   }
 
   function createStore(storage) {
