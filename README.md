@@ -39,6 +39,7 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **Harcamalar:** elle ekleme ve kart ekstresi CSV aktarma (sütunları tanır, otomatik kategori, ödeme/iade atlanır, tekrar yükleme çift saymaz); aylık toplam ve kategori halkası.
 - **＋:** Varlık, Borç, Kart, Kredi, Harcama, Sabit ödeme, Hedef seçim ekranı.
 - **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
+- **Hızlı harcama (Özet):** tutarı yaz, kategoriye dokun; bugünün tarihiyle ₺ harcama olarak kaydedilir.
 - **Şifre kilidi:** 4 haneli şifre (tuzlu SHA-256 özeti saklanır, şifrenin kendisi değil); açılışta ve 1 dakikadan uzun arka planda kalınca sorar; 5 yanlışta 30 sn bekleme. Verileri şifrelemez.
 - **Net servet $:** Özet kartına dokununca ₺ ↔ $.
 - **Gizlilik düğmesi:** Özet'teki göz simgesi tutarları bulanıklaştırır.

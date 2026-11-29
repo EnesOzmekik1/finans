@@ -1178,6 +1178,20 @@
     data.settings.usd = !data.settings.usd; if (!data.settings.usd) delete data.settings.usd; commit();
   });
 
+  // ---- HIZLI HARCAMA (Özet): tutar yaz, kategoriye dokun → bugün, ₺ ----
+  const QUICK = ['market', 'food', 'transport', 'shopping', 'other'];
+  fill($('q-cats'), QUICK.map((id) => { const c = calc.EXP_CATS.find((x) => x.id === id);
+    return h('button', { type: 'button', class: 'q-cat', 'data-cat': id }, dot(c.color), c.name); }));
+  $('q-cats').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]'); if (!b) return;
+    const v = calc.validateExpense({ amount: $('q-amt').value, date: today(), cat: b.dataset.cat, cur: 'TRY' });
+    if (!v.ok) { $('q-amt').focus(); return toast('Önce tutarı yazın'); }
+    $('q-amt').value = ''; $('q-amt').blur();
+    const name = calc.EXP_CATS.find((x) => x.id === v.value.cat).name;
+    change(`${money.format(v.value.amount)} ${name} harcaması eklendi`, () => { data.expenses = calc.add(data.expenses, v.value); });
+  });
+  $('q-amt').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('q-cats').querySelector('[data-cat="other"]').click(); } });
+
   // ---- UYGULAMA KİLİDİ (4 haneli şifre) ----
   const lock = { mode: null, pin: '', first: '', tries: 0, until: 0, hiddenAt: 0 };
   fill($('lk-keys'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => k

@@ -77,6 +77,9 @@
 ## v16 — İyileştirme turu 2 (2026-11-30)
 - [x] Şifre kilidi (hashPin: SHA-256 × 1000, tuz; kilit ekranı tuş takımı; unutursa tüm veriyi silme yolu); net servet $ gösterimi. Tarayıcıda denendi; 80 test.
 
+## v17 — İyileştirme turu 3 (2026-11-30)
+- [x] Özet'te "Hızlı harcama" (tutar + kategoriye dokun; Enter → Diğer). Gizleme kapsamı: kart kullanılabilir satırı, limit kutuları, ödeme planı, teklif kartları, harcama lejantı. Tarayıcıda denendi; 80 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
