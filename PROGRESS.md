@@ -34,6 +34,11 @@
 - [x] Göz düğmesi (tutarları bulanıklaştır, kalıcı), ilk açılış ekranı, Varlıklar dağılım özeti, son 12 ay grafiğinde dokunarak ay seçme.
 - [x] 393×852 açık/koyu doğrulandı; takvim paylaşımı sahte `navigator.share` ile denendi (11 etkinlik, 22 uyarı); 51 test. Gerçek iPhone'da Takvim'e ekleme denenmedi.
 
+## v8 — Yeni logo + küçük simgeler (2026-11-29)
+- [x] Uygulama simgesi: net servet kartıyla aynı degrade (mavi→çivit→mor), ışık haleleri, yükselen üç çubuk + uçlu büyüme çizgisi (`tools/icons.js`, kütüphanesiz). Maskable güvenli alanda.
+- [x] Tür simgeleri (24×24 çizgi SVG): nakit, banka, altın, döviz, hisse, kripto, ev, araba, diğer, kredi, kart, borç; piyasada altın/çeyrek/BIST, kart adlarında kart simgesi, ekleme panelinde tür çiplerinde.
+- [x] Düzeltilen: SVG daire tanımında ilk rakam kesiliyordu (döviz/nakit simgesi bozuktu). 393×852 açık/koyu doğrulandı; 51 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

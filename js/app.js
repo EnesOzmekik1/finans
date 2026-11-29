@@ -44,7 +44,6 @@
     return n <= 0 ? 'Bugün' : n === 1 ? 'Dün' : n < 60 ? `${n} gün önce` : `${Math.round(n / 30)} ay önce`;
   }
   const inDays = (n) => (n === 0 ? 'Bugün' : n === 1 ? 'Yarın' : n > 0 ? `${n} gün sonra` : `${-n} gün gecikti`);
-  const initial = (name) => name.trim().charAt(0).toLocaleUpperCase('tr');
 
   // ---- küçük DOM yardımcısı (metinler her zaman textContent ile, HTML enjeksiyonu yok) ----
   function h(tag, props, ...kids) {
@@ -61,6 +60,37 @@
   }
   const fill = (el, ...kids) => el.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
   const ico = (color, text) => h('span', { class: 'ico', style: { background: color }, 'aria-hidden': 'true' }, text);
+
+  // ---- küçük çizgi simgeler (24×24, kontur) ----
+  const P = {
+    cash: ['M3 6.5h18v11H3z', 'M6.5 12h.01M17.5 12h.01', 'C12 12 2.6'],
+    bank: ['M3 10l9-6 9 6', 'M5.5 10.5v7M10 10.5v7M14 10.5v7M18.5 10.5v7', 'M3 20h18'],
+    gold: ['M2.5 19.5l2-5h6l2 5z', 'M11.5 19.5l2-5h6l2 5z', 'M7 14.5l2-5h6l2 5z'],
+    fx: ['C12 12 9', 'M14.6 9.3c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1 1.6 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.1 0-2.1-.5-2.6-1.4', 'M12 6v2M12 16v2'],
+    stock: ['M3 17.5l5.5-5.5 4 3.5L20.5 7', 'M15 7h5.5v5.5'],
+    crypto: ['C12 12 9', 'M9.5 7.5v9M9.5 8h3.3a2 2 0 010 4H9.5M9.5 12h3.8a2 2 0 010 4H9.5', 'M11 6v1.5M11 16.5V18'],
+    estate: ['M3.5 11.5L12 4.5l8.5 7', 'M6 9.5V20h12V9.5', 'M10 20v-5h4v5'],
+    vehicle: ['M4 15.5v-3.2l2-4.4a2 2 0 011.8-1.2h8.4a2 2 0 011.8 1.2l2 4.4v3.2a1 1 0 01-1 1H5a1 1 0 01-1-1z', 'M4 12.3h16', 'C7.5 16.8 1.6', 'C16.5 16.8 1.6'],
+    other: ['M4 8l8-4 8 4v8l-8 4-8-4z', 'M4 8l8 4 8-4M12 12v8'],
+    loan: ['M7 3.5h7l4 4v13H7z', 'M14 3.5v4h4', 'M9.8 16.2l5-5', 'C10.2 11.6 .9', 'C14.4 15.8 .9'],
+    card: ['M3 6h18v12H3z', 'M3 10h18', 'M6.5 14.5h4'],
+    'debt-other': ['M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z', 'M9 8h6M9 11.5h6M9 15h4'],
+    coin: ['C12 12 8.5', 'C12 12 5', 'M12 3.5v1.5M12 19v1.5'],
+  };
+  const NS = 'http://www.w3.org/2000/svg';
+  /** Simge: 'M…' path, 'C x y r' daire. */
+  function svgIcon(name) {
+    const el = document.createElementNS(NS, 'svg');
+    el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true'); el.setAttribute('class', 'si');
+    for (const d of P[name] || P.other) {
+      let n;
+      if (d[0] === 'C') { const [x, y, r] = d.slice(1).trim().split(/\s+/); n = document.createElementNS(NS, 'circle'); n.setAttribute('cx', x); n.setAttribute('cy', y); n.setAttribute('r', r); }
+      else { n = document.createElementNS(NS, 'path'); n.setAttribute('d', d); }
+      el.append(n);
+    }
+    return el;
+  }
+  const typeIco = (ti) => h('span', { class: 'ico', style: { background: ti.color }, 'aria-hidden': 'true' }, svgIcon(ti.id));
   const dot = (color) => h('span', { class: 'dot', style: { background: color } });
   const setSeg = (el, v) => el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
 
@@ -126,7 +156,8 @@
     el._raf = requestAnimationFrame(step);
   }
   const MICON = { USD: ['$', '#34c759'], EUR: ['€', '#007aff'], GRA: ['Au', '#d4a017'], CEYREKALTIN: ['¼', '#c8932b'], XU100: ['BIST', '#e0245e'] };
-  const mIco = (id) => h('span', { class: 'mico', style: { background: MICON[id][1] }, 'aria-hidden': 'true' }, MICON[id][0]);
+  const MSVG = { GRA: 'gold', CEYREKALTIN: 'coin', XU100: 'stock' };
+  const mIco = (id) => h('span', { class: 'mico', style: { background: MICON[id][1] }, 'aria-hidden': 'true' }, MSVG[id] ? svgIcon(MSVG[id]) : MICON[id][0]);
   const chg = (c) => (c === null ? '' : (c > 0 ? '▲ %' : c < 0 ? '▼ %' : '%') + Math.abs(c).toLocaleString('tr-TR'));
   const mPrice = (r) => (r.id === 'XU100' ? r.price.toLocaleString('tr-TR', { maximumFractionDigits: 0 }) : r.price < 1000 ? fmt(r.price) : money0.format(r.price));
   function renderTicker() {
@@ -204,7 +235,7 @@
     return h('div', { class: 'swipe', 'data-id': it.id },
       h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
       h('button', { class: 'front', 'aria-label': `${it.name}, ${ti.name}, ${debt ? 'borç ' : ''}${fmtC(v, it.cur)}. Güncellemek için dokunun.` },
-        ico(ti.color, initial(ti.name)),
+        typeIco(ti),
         h('span', { class: 'tx-main' }, h('b', {}, it.name), h('small', {}, itemSub(it))),
         h('span', { class: 'amt' + (debt ? ' neg' : '') }, (debt ? '−' : '') + fmtC(v, it.cur))));
   }
@@ -267,7 +298,7 @@
         h('button', { class: 'pmain', 'aria-label': `${c.name}, borç ${fmtC(b, c.cur)}, limit ${fmtC(c.limit, c.cur)}, oran ${pct(r)}. Güncellemek için dokunun.` },
           ico(LEVEL[lv][0], pct(r).replace('%', '')),
           h('span', { class: 'tx-main' },
-            h('b', {}, c.name),
+            h('b', { class: 'cname' }, svgIcon('card'), c.name),
             h('small', {}, `${fmtC0(b, c.cur)} / ${fmtC0(c.limit, c.cur)} · ${pct(r)} ${LEVEL[lv][1].toLocaleLowerCase('tr')}`),
             meter(r),
             h('small', {}, `Kesim ${shortDate(nc.date)} · Son ödeme ${shortDate(due)}`),
@@ -436,7 +467,7 @@
       fill($('s-types'), types.map((t) => h('button', {
         type: 'button', role: 'radio', 'aria-checked': String(t.id === state.type),
         onclick: () => { state.type = t.id; layoutSheet(); },
-      }, dot(t.color), t.name)));
+      }, h('span', { class: 'cico', style: { color: t.color } }, svgIcon(t.id)), t.name)));
     }
     if (pay) state.cur = 'TRY';
     $('s-cur').hidden = pay;

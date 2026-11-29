@@ -328,3 +328,13 @@ canvas.bars { touch-action: pan-y; cursor: pointer; }
 .w-btn { margin-top: 32px; height: 52px; border-radius: 14px; background: #fff; color: #3a3ad6; font-size: 17px; font-weight: 700; }
 .w-btn2 { margin-top: 10px; height: 48px; border-radius: 14px; color: #fff; font-size: 17px; font-weight: 600; background: rgba(255, 255, 255, .14); }
 .w-btn:active, .w-btn2:active { transform: scale(.97); }
+
+/* v8: küçük simgeler */
+svg.si { width: 20px; height: 20px; stroke-width: 1.9; }
+.ico svg.si { color: #fff; }
+.mico svg.si { width: 20px; height: 20px; color: #fff; }
+.cico { display: inline-grid; place-items: center; }
+.cico svg.si { width: 17px; height: 17px; }
+.chips button[aria-checked="true"] .cico { color: #fff !important; }
+.cname { display: flex; align-items: center; gap: 8px; }
+.cname svg.si { width: 20px; height: 20px; opacity: .9; flex: none; }

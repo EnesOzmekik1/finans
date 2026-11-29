@@ -1,7 +1,7 @@
 {
   "name": "Finans",
   "short_name": "Finans",
-  "description": "Kişisel gelir-gider takibi. Veriler yalnızca bu cihazda.",
+  "description": "Net servet, kredi kartları, piyasa ve sabit ödemeler. Veriler yalnızca bu cihazda.",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",

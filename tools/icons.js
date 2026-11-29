@@ -4,8 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const BG = [0, 122, 255]; // iOS mavi
-const FG = [255, 255, 255];
+// Uygulamadaki net servet kartıyla aynı degrade: mavi → çivit → mor (sol üstten sağ alta)
+const STOPS = [[0, [10, 132, 255]], [0.55, [94, 92, 230]], [1.15, [191, 90, 242]]];
+const WHITE = [255, 255, 255];
 
 // CRC32 (PNG parçaları için)
 const CRC = new Uint32Array(256).map((_, n) => {
@@ -36,31 +37,54 @@ function png(size, rgb) {
   ]);
 }
 
-/** Üç yükselen yuvarlak köşeli çubuk; koordinatlar 0..1. safe: maskable için içe çekme oranı. */
-function shapes(safe) {
-  const s = (v) => 0.5 + (v - 0.5) * safe;
-  const bars = [[0.24, 0.46], [0.43, 0.26], [0.62, 0.56]]; // [x, üst]: orta, uzun, kısa
-  return bars.map(([x, top]) => ({ x0: s(x), x1: s(x + 0.14), y0: s(top), y1: s(0.76), r: 0.035 * safe }));
+const mix = (c1, c2, t) => c1.map((v, k) => v + (c2[k] - v) * t);
+function bg(px, py) {
+  const t = (px + py) / 2;
+  for (let i = 1; i < STOPS.length; i++) {
+    const [t0, c0] = STOPS[i - 1], [t1, c1] = STOPS[i];
+    if (t <= t1) return mix(c0, c1, Math.max(0, (t - t0) / (t1 - t0)));
+  }
+  return STOPS[STOPS.length - 1][1];
 }
-const inRect = (px, py, b) => {
+const roundRect = (b) => (px, py) => {
   if (px < b.x0 || px > b.x1 || py < b.y0 || py > b.y1) return false;
-  const cx = Math.min(Math.max(px, b.x0 + b.r), b.x1 - b.r);
-  const cy = Math.min(Math.max(py, b.y0 + b.r), b.y1 - b.r);
+  const cx = Math.min(Math.max(px, b.x0 + b.r), b.x1 - b.r), cy = Math.min(Math.max(py, b.y0 + b.r), b.y1 - b.r);
   return (px - cx) ** 2 + (py - cy) ** 2 <= b.r ** 2;
 };
+const circle = (x, y, r) => (px, py) => (px - x) ** 2 + (py - y) ** 2 <= r * r;
+/** Yuvarlak uçlu kalın çizgi (noktalar arası parçalar). */
+const polyline = (pts, w) => (px, py) => pts.slice(1).some(([x1, y1], i) => {
+  const [x0, y0] = pts[i], dx = x1 - x0, dy = y1 - y0;
+  const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)));
+  return (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= (w / 2) ** 2;
+});
+
+/** Katmanlar: [şekil, renk, opaklık]. safe: maskable için içe çekme oranı (zemin tam kalır). */
+function layers(safe) {
+  const s = (v) => 0.5 + (v - 0.5) * safe, z = (v) => v * safe;
+  const bars = [[0.215, 0.62, 0.6], [0.425, 0.49, 0.8], [0.635, 0.35, 1]]; // [x, üst, opaklık]: yükselen
+  const L = [[circle(0.86, 0.08, 0.46), WHITE, 0.10], [circle(0.1, 1.0, 0.32), WHITE, 0.06]];
+  for (const [x, top, a] of bars) L.push([roundRect({ x0: s(x), x1: s(x + 0.15), y0: s(top), y1: s(0.80), r: z(0.045) }), WHITE, a]);
+  const pts = [[0.24, 0.46], [0.45, 0.32], [0.56, 0.355], [0.735, 0.2]].map(([x, y]) => [s(x), s(y)]);
+  L.push([polyline(pts, z(0.04)), WHITE, 1]);
+  L.push([circle(pts[3][0], pts[3][1], z(0.05)), WHITE, 1]);
+  return L;
+}
 
 function render(size, safe = 1) {
-  const sh = shapes(safe), SS = 4, out = Buffer.alloc(size * size * 3);
+  const L = layers(safe), SS = 4, out = Buffer.alloc(size * size * 3);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      let hit = 0;
+      const acc = [0, 0, 0];
       for (let j = 0; j < SS; j++)
         for (let i = 0; i < SS; i++) {
           const px = (x + (i + 0.5) / SS) / size, py = (y + (j + 0.5) / SS) / size;
-          if (sh.some((b) => inRect(px, py, b))) hit++;
+          let c = bg(px, py);
+          for (const [hit, col, a] of L) if (hit(px, py)) c = mix(c, col, a);
+          for (let k = 0; k < 3; k++) acc[k] += c[k];
         }
-      const a = hit / (SS * SS), o = (y * size + x) * 3;
-      for (let k = 0; k < 3; k++) out[o + k] = Math.round(BG[k] * (1 - a) + FG[k] * a);
+      const o = (y * size + x) * 3;
+      for (let k = 0; k < 3; k++) out[o + k] = Math.round(acc[k] / (SS * SS));
     }
   return png(size, out);
 }
