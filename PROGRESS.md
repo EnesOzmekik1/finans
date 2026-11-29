@@ -23,6 +23,12 @@
 - [x] Alt menü: Özet · Varlıklar · ＋ · Kartlar · Piyasa; Sabit ödemeler Kartlar'ın üstündeki bağlantıdan.
 - [x] Canlı çekim tarayıcıda denendi (5 satır, kur 50,78), açık/koyu 393×852; 47 test. Düzeltilen: piyasa tutarları sağa yaslanmıyordu.
 
+## v6 — Daha canlı arayüz (2026-11-29)
+- [x] Kullanıcı telefonda denedi ("iyi"); "göze hitap eden" arayüz istedi.
+- [x] Özet: renkli degrade net servet kartı (eksi ise kırmızı-turuncu), sayılar yumuşak sayarak değişir, Özet'te yatay piyasa şeridi (dolar, euro, gram altın, BIST).
+- [x] Kredi kartları gerçek kart görünümünde (karta özel degrade, gölge); piyasada renkli ikonlar; sekme geçiş animasyonu, dokununca küçülme; çubuk grafikte degrade. Hareket azaltma ayarına uyar.
+- [x] 393×852 açık/koyu doğrulandı, kartlarda kaydırarak silme çalışıyor, konsol temiz; 47 test. Düzeltilen: değişimde çift işaret (▲ +), şeritte dolar yuvarlanıyordu, kart önerisi iki satıra taşıyordu.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

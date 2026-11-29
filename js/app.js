@@ -111,12 +111,38 @@
   document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.go)));
 
   // ---- ÖZET ----
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** Sayıyı önceki değerinden yenisine yumuşakça sayarak gösterir (hareket azaltma açıksa doğrudan). */
+  function countUp(el, to, format) {
+    const from = el._v ?? 0; el._v = to;
+    cancelAnimationFrame(el._raf);
+    if (calm.matches || from === to) { el.textContent = format(to); return; }
+    const t0 = performance.now(), dur = 700;
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = format(k < 1 ? from + (to - from) * e : to);
+      if (k < 1) el._raf = requestAnimationFrame(step);
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+  const MICON = { USD: ['$', '#34c759'], EUR: ['€', '#007aff'], GRA: ['Au', '#d4a017'], CEYREKALTIN: ['¼', '#c8932b'], XU100: ['BIST', '#e0245e'] };
+  const mIco = (id) => h('span', { class: 'mico', style: { background: MICON[id][1] }, 'aria-hidden': 'true' }, MICON[id][0]);
+  const chg = (c) => (c === null ? '' : (c > 0 ? '▲ %' : c < 0 ? '▼ %' : '%') + Math.abs(c).toLocaleString('tr-TR'));
+  const mPrice = (r) => (r.id === 'XU100' ? r.price.toLocaleString('tr-TR', { maximumFractionDigits: 0 }) : r.price < 1000 ? fmt(r.price) : money0.format(r.price));
+  function renderTicker() {
+    const mk = data.market;
+    fill($('ticker'), mk ? mk.rows.filter((r) => r.id !== 'CEYREKALTIN').map((r) => h('button', { class: 'tick', onclick: () => showTab('market') },
+      mIco(r.id), h('span', {}, h('b', {}, mPrice(r)), h('small', { class: r.change > 0 ? 'pos' : r.change < 0 ? 'neg' : '' }, chg(r.change)))))
+      : h('button', { class: 'tick wide', onclick: () => { showTab('market'); fetchMarket(); } }, h('span', {}, h('b', {}, 'Piyasa fiyatlarını getir'), h('small', {}, 'Dolar · Euro · Altın · BIST 100')), h('span', { class: 'chev-r' }, '›')));
+  }
+
   function renderSummary() {
     const t = today(), nw = calc.netWorthAt(all(), t, rate()), ch = calc.change(all(), t, rate());
-    $('net').textContent = neg(nw.net);
-    $('net').className = 'big' + (nw.net < 0 ? ' neg' : '');
-    $('assets').textContent = fmt(nw.assets);
-    $('debts').textContent = fmt(nw.debts);
+    countUp($('net'), nw.net, neg);
+    $('hero').classList.toggle('minus', nw.net < 0);
+    countUp($('assets'), nw.assets, fmt);
+    countUp($('debts'), nw.debts, fmt);
+    renderTicker();
     const d = $('delta');
     if (!data.items.length && !data.cards.length) { d.textContent = 'Başlamak için + ile varlık ekleyin.'; d.className = 'delta'; }
     else if (!ch.hasPrev) { d.textContent = 'Geçen aya ait kayıt yok'; d.className = 'delta'; }
@@ -183,6 +209,8 @@
   }
 
   // ---- KARTLAR ----
+  const GRADS = ['#1e3c72, #2a5298', '#0f2027, #2c5364', '#5f2c82, #49a09d', '#8e2de2, #4a00e0', '#232526, #414345', '#134e5e, #71b280', '#3a1c71, #d76d77', '#000046, #1cb5e0'];
+  const cardGrad = (c) => `linear-gradient(135deg, ${GRADS[[...c.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % GRADS.length]})`;
   const shortDate = (d) => `${Number(d.slice(8))} ${charts.monthLabel(d.slice(0, 7))}`;
   const CUR_NAME = { USD: 'ABD kartları ($)', TRY: 'Türkiye kartları (₺)' };
   const balOf = (c) => calc.lastEntry(c).value;
@@ -214,8 +242,8 @@
     const t = today(), m = thisMonth(), b = balOf(c), r = b / c.limit, lv = calc.utilLevel(r);
     const nc = calc.nextClose(c, t), paid = calc.isPaid(c, m), due = calc.dueDate({ day: c.dueDay }, paid ? calc.shiftMonth(m, 1) : m);
     const streak = calc.onTimeStreak(c, t);
-    const tip = r >= 0.1 ? `Kesimden önce ${fmtC(calc.payDownTo(b, c.limit, 0.09), c.cur)} öde → %9` : null;
-    return h('div', { class: 'swipe card' + (paid ? ' paid' : ''), 'data-id': c.id },
+    const tip = r >= 0.1 ? `Kesimden önce ${fmtC0(Math.ceil(calc.payDownTo(b, c.limit, 0.09)), c.cur)} öde → %9` : null;
+    return h('div', { class: 'swipe card' + (paid ? ' paid' : ''), 'data-id': c.id, style: { '--cg': cardGrad(c) } },
       h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
       h('div', { class: 'front' },
         h('button', { class: 'pmain', 'aria-label': `${c.name}, borç ${fmtC(b, c.cur)}, limit ${fmtC(c.limit, c.cur)}, oran ${pct(r)}. Güncellemek için dokunun.` },
@@ -549,7 +577,7 @@
     fill($('market'), mk ? h('div', { class: 'group' }, mk.rows.map((r) => {
       const m = mName(r.id), idx = m.unit === 'puan';
       const val = idx ? r.price.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : money.format(r.price);
-      return h('div', { class: 'cell mkt' },
+      return h('div', { class: 'cell mkt' }, mIco(r.id),
         h('span', { class: 'tx-main' }, h('b', {}, m.name), h('small', {}, idx ? 'Endeks' : r.id === 'USD' || r.id === 'EUR' ? '1 ' + (r.id === 'USD' ? '$' : '€') + ' satış' : 'Satış')),
         h('span', { class: 'mv' }, h('b', {}, val),
           r.change === null ? null : h('small', { class: r.change > 0 ? 'pos' : r.change < 0 ? 'neg' : '' }, (r.change > 0 ? '▲ %' : r.change < 0 ? '▼ %' : '%') + Math.abs(r.change).toLocaleString('tr-TR'))));

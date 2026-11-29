@@ -25,7 +25,7 @@
 <section class="tab" id="tab-summary" data-tab="summary">
   <header class="large"><h1>Özet</h1>
     <button class="txt strong gear" data-go="settings">Ayarlar</button></header>
-  <div class="hero">
+  <div class="hero-card" id="hero">
     <p class="cap">Net servet</p>
     <p class="big" id="net"></p>
     <p class="delta" id="delta"></p>
@@ -33,8 +33,9 @@
       <div><span class="cap">Varlıklar</span><b id="assets"></b></div>
       <div><span class="cap">Borçlar</span><b id="debts"></b></div>
     </div>
-    <div class="rate"><span id="rate-txt"></span><button type="button" class="link" data-rate>Kuru güncelle</button></div>
   </div>
+  <div class="rate"><span id="rate-txt"></span><button type="button" class="link" data-rate>Kuru güncelle</button></div>
+  <div class="ticker" id="ticker"></div>
   <div id="notices"></div>
   <h2 class="gh">Varlık dağılımı</h2>
   <div class="group pad">

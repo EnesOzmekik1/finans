@@ -81,7 +81,10 @@
         const x = padL + gw * i + gw / 2;
         const bh = Math.abs(yOf(s.v) - y0);
         if (bh > 0) {
-          ctx.fillStyle = s.v < 0 ? css('--red') : css('--accent'); ctx.beginPath();
+          const g = ctx.createLinearGradient(0, s.v < 0 ? y0 : y0 - bh, 0, s.v < 0 ? y0 + bh : y0);
+          const c1 = s.v < 0 ? css('--red') : css('--accent'), c2 = s.v < 0 ? css('--orange') : css('--indigo');
+          g.addColorStop(0, s.v < 0 ? c1 : c2); g.addColorStop(1, s.v < 0 ? c2 : c1);
+          ctx.fillStyle = g; ctx.beginPath();
           const y = s.v < 0 ? y0 : y0 - bh, r = s.v < 0 ? [0, 0, rad, rad] : [rad, rad, 0, 0];
           ctx.roundRect ? ctx.roundRect(x - bw / 2, y, bw, bh, r) : ctx.rect(x - bw / 2, y, bw, bh);
           ctx.fill();
