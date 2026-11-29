@@ -7,6 +7,9 @@
 - [x] 4 393×852 açık/koyu doğrulandı: tüm sekmeler, ekleme/güncelleme/silme+geri al, gerçek sola kaydırma, ödendi anahtarı, yedek dışa→içe gidiş dönüşü (DataTransfer ile), yanlış dosya reddi, service worker 12 dosyayı `finans-v2` önbelleğine aldı, konsol hatası yok
 - [x] 5 `sw.js` VERSION v2, README, yayın
 
+## v3 — Otomatik güncelleme (2026-11-29)
+- [x] Yeni sürüm devralınca sayfa bir kez yenilenir (ilk kurulumda değil); arka plandan dönüşte güncelleme sorulur. Yerelde denendi: yenileme 1 kez, döngü yok, konsol temiz. Yayın `43fbb7b`.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
