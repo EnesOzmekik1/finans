@@ -425,3 +425,30 @@ header.large .txt { white-space: nowrap; flex: none; }
 .swipe.card .tx-main small.keep.none { color: #ffe08a; }
 .swipe.card .tx-main small.keep.urgent { display: inline-block; margin-top: 4px; padding: 3px 9px; border-radius: 10px; background: rgba(255, 59, 48, .85); color: #fff; }
 .cell .switch { margin-left: auto; }
+
+/* v14: tahmin, limitler, abonelik */
+.fc { margin-top: 12px; border-radius: 18px; }
+.fc .big { margin: 2px 0 4px; font-size: 34px; color: var(--pos); }
+.fc .big.neg { color: var(--neg); }
+.fc .big small { font-size: 15px; color: var(--label2); font-weight: 500; }
+.fc-sub { margin: 0 0 12px; font-size: 13px; color: var(--label2); }
+.fc-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fc-row span { background: var(--fill); border-radius: 12px; padding: 8px 10px; }
+.fc-row small { display: block; font-size: 11px; color: var(--label2); }
+.fc-row b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.fc-row b.pos { color: var(--pos); } .fc-row b.neg { color: var(--neg); }
+.lim { display: block; }
+.lim-top { display: flex; align-items: center; gap: 8px; }
+.lim-top b { font-weight: 500; }
+.lim-v { margin-left: auto; font-size: 14px; color: var(--label2); }
+.lim .lim-top input { flex: none; width: 84px; text-align: right; font-size: 15px; color: var(--accent); border: 0; background: none; padding: 0; }
+.lim .meter { margin: 8px 0 2px 18px; }
+.lim small { display: block; margin-left: 18px; font-size: 12px; color: var(--label2); }
+.lim.over small { color: var(--red); } .lim.warn small { color: var(--orange); }
+.lim-add select { -webkit-appearance: none; appearance: none; border: 0; background: none; color: var(--accent); font-size: 16px; width: 100%; padding: 0; }
+.subsum { margin-top: 12px; }
+.subsum p { margin: 2px 0 4px; font-size: 15px; }
+.subsum b { font-size: 20px; }
+.subsum small { display: block; font-size: 12px; color: var(--label2); }
+.tag { font-style: normal; font-size: 11px; font-weight: 600; color: #af52de; background: rgba(175, 82, 222, .14); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
+.fc-row b { white-space: nowrap; }

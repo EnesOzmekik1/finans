@@ -133,3 +133,10 @@ test('borç planı ayarları temizlenir', () => {
   assert.deepEqual(d.settings.payoff, { USD: { budget: 800, method: 'snowball' } });
   assert.equal(S.defaults().settings.payoff, undefined);
 });
+
+test('kategori limitleri ve abonelik alanları temizlenir', () => {
+  const d = S.sanitize({ settings: { limits: { food: 3000, zzz: 5, market: -1 } }, payments: [{ id: 'p', name: 'Netflix', amount: 230, day: 5, sub: true, trial: '2026-12-01' }] });
+  assert.deepEqual(d.settings.limits, { food: 3000 });
+  assert.deepEqual([d.payments[0].sub, d.payments[0].trial], [true, '2026-12-01']);
+  assert.equal(S.sanitize({ settings: { limits: { x: 1 } } }).settings.limits, undefined);
+});

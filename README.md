@@ -32,6 +32,9 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **Hedefler:** net servet, bir varlık ya da borçsuz kalma hedefi; ilerleme ve tarih varsa ayda gereken tutar.
 - **Aylık özet:** net servet değişimi, en çok artan varlık, harcama (geçen ayla), kart oranları, bu ayki taksitler.
 - **Bütçe sekmesi:** ay seçimi; aylık rapor (gelir, gider = harcama + sabit ödeme + kredi taksiti, net, tasarruf oranı) ve CSV olarak paylaşma; düzenli gelirler (burs, maaş; ₺/$, "alındı" anahtarı; geçmiş aylarda yalnızca alınanlar sayılır) ve ek gelirler (günlük iş vb.).
+- **Bugün ne kadar harcayabilirim:** bu ayın beklenen geliri − sabit ödemeler − taksitler − harcamalar, kalan güne bölünür; ay sonu harcama ve net tahmini.
+- **Kategori limitleri:** kategori başına aylık limit; %80'de ve aşınca Bütçe'de ve Özet'te uyarı.
+- **Abonelikler:** sabit ödemeyi "abonelik" işaretle; aylık/yıllık toplam, ücretsiz deneme bitmeden 3 gün önce uyarı.
 - **Harcamalar:** elle ekleme ve kart ekstresi CSV aktarma (sütunları tanır, otomatik kategori, ödeme/iade atlanır, tekrar yükleme çift saymaz); aylık toplam ve kategori halkası.
 - **＋:** Varlık, Borç, Kart, Kredi, Harcama, Sabit ödeme, Hedef seçim ekranı.
 - **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
@@ -58,7 +61,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 72 test, bağımlılık yok (Node 18+)
+node --test tests/        # 76 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

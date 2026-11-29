@@ -87,6 +87,7 @@
   <div class="month" id="exp-month"></div>
   <div class="hero-card rep" id="rep"></div>
   <div class="group share-rep"><button class="cell link center" id="rep-share">Aylık raporu paylaş (Excel / CSV)</button></div>
+  <div id="fc"></div>
   <div id="rep-out"></div>
   <h2 class="gh">Gelirler</h2>
   <div id="incs"></div>
@@ -103,6 +104,7 @@
     <canvas id="exp-pie" class="pie" role="img" aria-label="Kategoriye göre harcama"></canvas>
     <ul class="legend" id="exp-legend"></ul>
   </div>
+  <div id="limits"></div>
   <div class="group imp">
     <div class="cell"><span>Ekstre kartı</span><select id="imp-card" aria-label="Ekstre kartı"></select></div>
     <div class="cell" id="imp-cur-row"><span>Ekstre para birimi</span><div class="seg mini" id="imp-cur"><button type="button" data-v="USD">$</button><button type="button" data-v="TRY">₺</button></div></div>
@@ -121,6 +123,7 @@
     </div>
   </div>
   <div id="p-next"></div>
+  <div id="subs"></div>
   <div class="group cal"><button class="cell link center" data-ics>Ödemeleri takvime aktar</button></div>
   <div id="pays"></div>
   <p class="foot">Ödediğinizde anahtarı açın; işaret her ay yeniden başlar.</p>
@@ -222,6 +225,8 @@
       <label class="cell" data-for="expcard"><span>Kart</span><select name="ecard"></select></label>
       <label class="cell" data-for="goalitem"><span>Varlık</span><select name="gitem"></select></label>
       <label class="cell" data-for="goal"><span>Hedef tarihi</span><input name="by" type="date"></label>
+      <label class="cell" data-for="sub"><span>Abonelik</span><span class="switch"><input type="checkbox" name="sub" aria-label="Abonelik"><i></i></span></label>
+      <label class="cell" data-for="trial"><span>Deneme bitişi</span><input name="trial" type="date"></label>
       <label class="cell" data-for="pay"><span>Ayın günü</span><input name="day" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell"><span>Not</span><input name="note" maxlength="200" placeholder="İsteğe bağlı" autocomplete="off"></label>
     </div>

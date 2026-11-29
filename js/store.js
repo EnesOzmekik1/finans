@@ -45,6 +45,12 @@
     }
     if (['light', 'dark', 'auto'].includes(s.theme)) d.settings.theme = s.theme;
     d.settings.hide = s.hide === true;
+    // Kategori limitleri: {kategori: aylık ₺}
+    if (s.limits && typeof s.limits === 'object') {
+      const lim = {};
+      for (const c of calc.EXP_CATS) { const v = Number(s.limits[c.id]); if (v > 0 && v < 1e10) lim[c.id] = v; }
+      if (Object.keys(lim).length) d.settings.limits = lim;
+    }
     // Borç kapatma planı ayarları: para birimi başına aylık bütçe ve yöntem
     if (s.payoff && typeof s.payoff === 'object') {
       d.settings.payoff = {};

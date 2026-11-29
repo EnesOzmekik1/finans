@@ -194,6 +194,16 @@
         h('span', { class: 'ic', style: { background: u.overdue ? 'var(--red)' : 'var(--orange)' } }, '!'),
         h('span', {}, `${u.payment.name}: ${fmt(u.payment.amount)}`, h('small', {}, `${dateLabel(u.date)} · ${inDays(u.days)}`))));
     items.push(...cardNotices(t));
+    for (const b of calc.categoryBudgets(data.expenses, thisMonth(), rate(), data.settings.limits).filter((x) => x.level !== 'ok')) {
+      const c = calc.EXP_CATS.find((x) => x.id === b.cat);
+      items.push(h('button', { class: 'cell notice', onclick: () => showTab('pays') },
+        h('span', { class: 'ic', style: { background: b.level === 'over' ? 'var(--red)' : 'var(--orange)' } }, '%'),
+        h('span', {}, `${c.name}: ${b.level === 'over' ? 'aylık limit aşıldı' : "limitin %80'i harcandı"}`,
+          h('small', {}, b.level === 'over' ? `${money0.format(-b.left)} fazla · limit ${money0.format(b.limit)}` : `${money0.format(b.left)} kaldı · limit ${money0.format(b.limit)}`))));
+    }
+    for (const x of calc.subsSummary(data.payments, t).trials) items.push(h('button', { class: 'cell notice', onclick: () => showTab('pays') },
+      h('span', { class: 'ic', style: { background: 'var(--orange)' } }, '!'),
+      h('span', {}, `${x.p.name}: ücretsiz deneme ${x.days === 0 ? 'bugün' : x.days + ' gün sonra'} bitiyor`, h('small', {}, `Devam etmeyecekseniz iptal edin; sonra ayda ${money0.format(x.p.amount)}.`))));
     const lb = data.settings.lastBackup, age = lb ? calc.daysBetween(lb, t) : null;
     if (data.items.length + data.cards.length + data.payments.length >= 3 && (age === null || age > 30))
       items.push(h('button', { class: 'cell notice', onclick: () => showTab('settings') },
@@ -594,6 +604,50 @@
         h('span', { class: 'tx-main' }, h('b', {}, e.note || incCat(e.cat).name), h('small', {}, `${incCat(e.cat).name} · ${dateLabel(e.date)}`)),
         h('span', { class: 'amt pos amtx' }, '+' + fmtC(e.amount, e.cur)))))) : null);
   }
+  /** Bu ay için "bugün ne kadar harcayabilirim" ve ay sonu tahmini. */
+  function renderForecast(m) {
+    if (m !== thisMonth() || (!data.incomes.length && !data.extras.length)) return fill($('fc'), null);
+    const f = calc.forecast(data, today(), rate());
+    fill($('fc'), h('div', { class: 'group pad fc' },
+      h('span', { class: 'cap' }, 'Bugün harcayabileceğin'),
+      h('p', { class: 'big amtx ' + (f.safeDaily > 0 ? '' : 'neg') }, money0.format(f.safeDaily), h('small', {}, ' / gün')),
+      h('p', { class: 'fc-sub' }, f.free > 0
+        ? `Ay sonuna ${f.daysLeft} gün, ${money0.format(f.free)} serbest para kaldı (gelir − sabit ödemeler − taksitler − harcamalar).`
+        : `Bu ay planlanan giderler geliri ${money0.format(-f.free)} aşıyor.`),
+      h('div', { class: 'fc-row' },
+        h('span', {}, h('small', {}, 'Günlük ortalama'), h('b', { class: 'amtx' }, money0.format(f.dailyAvg))),
+        h('span', {}, h('small', {}, 'Ay sonu harcama'), h('b', { class: 'amtx' }, money0.format(f.projectedSpend))),
+        h('span', {}, h('small', {}, 'Ay sonu net'), h('b', { class: 'amtx ' + (f.projectedNet >= 0 ? 'pos' : 'neg') }, (f.projectedNet < 0 ? '−' : '') + money0.format(Math.abs(f.projectedNet)))))));
+  }
+  /** Kategori limitleri: harcanan / limit çubukları; limit hücresi düzenlenebilir. */
+  function renderLimits(m) {
+    const lim = data.settings.limits || {}, ex = calc.monthExpenses(data.expenses, m, rate());
+    const spent = new Map(ex.cats.map((c) => [c.cat, c.total]));
+    const cats = calc.EXP_CATS.filter((c) => lim[c.id] || spent.get(c.id) || c.id === state.limAdd);
+    const extra = calc.EXP_CATS.filter((c) => !cats.includes(c));
+    const row = (c) => {
+      const l = lim[c.id] || 0, sp = spent.get(c.id) || 0, ratio = l ? sp / l : 0, lv = !l ? '' : ratio > 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok';
+      const inp = h('input', { inputmode: 'decimal', placeholder: 'Limit yok', value: l ? input(l) : '', autocomplete: 'off', 'aria-label': `${c.name} aylık limit` });
+      inp.addEventListener('change', () => {
+        const v = calc.parseAmount(inp.value), next = { ...(data.settings.limits || {}) };
+        if (v > 0) next[c.id] = v; else delete next[c.id];
+        data.settings.limits = Object.keys(next).length ? next : undefined; commit();
+      });
+      return h('div', { class: 'cell lim ' + lv },
+        h('span', { class: 'lim-top' }, dot(c.color), h('b', {}, c.name), h('span', { class: 'lim-v amtx' }, money0.format(sp), l ? ` / ` : '', l ? '' : null), inp),
+        l ? h('span', { class: 'meter' }, h('i', { style: { width: Math.min(ratio, 1) * 100 + '%', background: lv === 'over' ? 'var(--red)' : lv === 'warn' ? 'var(--orange)' : 'var(--green)' } })) : null,
+        l ? h('small', {}, ratio > 1 ? `${money0.format(sp - l)} aşıldı` : `${money0.format(l - sp)} kaldı · %${Math.round(ratio * 100)}`) : null);
+    };
+    const add = h('select', { 'aria-label': 'Limit eklenecek kategori' }, h('option', { value: '' }, '＋ Kategoriye limit koy'), extra.map((c) => h('option', { value: c.id }, c.name)));
+    add.addEventListener('change', () => {
+      if (!add.value) return;
+      state.limAdd = add.value; renderLimits(m);
+      const i = $('limits').querySelector(`[aria-label="${calc.EXP_CATS.find((c) => c.id === state.limAdd).name} aylık limit"]`);
+      if (i) i.focus();
+    });
+    fill($('limits'), h('h3', { class: 'day' }, h('span', {}, 'Kategori limitleri'), h('span', {}, '')),
+      h('div', { class: 'group' }, cats.map(row), extra.length ? h('div', { class: 'cell lim-add' }, add) : null));
+  }
   const delInc = (id) => { const p = data.incomes.find((x) => x.id === id); if (p) change(`"${p.name}" silindi`, () => { data.incomes = calc.remove(data.incomes, id); }); };
   const delXinc = (id) => { if (data.extras.some((x) => x.id === id)) change('Gelir silindi', () => { data.extras = calc.remove(data.extras, id); }); };
   swipeList($('incs'), delInc, (id) => { const p = data.incomes.find((x) => x.id === id); if (p) openSheet('inc', p); });
@@ -620,7 +674,7 @@
 
   function renderExps() {
     const m = state.expMonth || thisMonth(), r = rate();
-    renderBudget(m);
+    renderBudget(m); renderForecast(m); renderLimits(m);
     const ex = calc.monthExpenses(data.expenses, m, r), prev = calc.monthExpenses(data.expenses, calc.shiftMonth(m, -1), r);
     fill($('exp-month'),
       h('button', { class: 'chev', 'aria-label': 'Önceki ay', onclick: () => { state.expMonth = calc.shiftMonth(m, -1); renderExps(); } }, '‹'),
@@ -675,6 +729,10 @@
     $('p-month').textContent = charts.monthLong(m).split(' ')[0] + ' ödenen';
     $('p-paid').textContent = fmt(sm.paid);
     $('p-left').textContent = fmt(sm.left);
+    const ss = calc.subsSummary(data.payments, today());
+    fill($('subs'), ss.count ? h('div', { class: 'group pad subsum' }, h('span', { class: 'cap' }, `${ss.count} abonelik`),
+      h('p', {}, h('b', { class: 'amtx' }, money0.format(ss.monthly)), ' / ay · ', h('b', { class: 'amtx' }, money0.format(ss.yearly)), ' / yıl'),
+      h('small', {}, 'Kullanmadıklarını iptal etmeyi düşünün. Ödemeye dokunup "Deneme bitişi" girerseniz bitmeden 3 gün önce uyarılırsınız.')) : null);
     const nx = calc.upcoming(data.payments, today()).find((u) => !calc.isPaid(u.payment, m));
     fill($('p-next'), nx ? h('div', { class: 'group next' }, h('div', { class: 'cell notice' },
       h('span', { class: 'ic', style: { background: nx.overdue ? 'var(--red)' : 'var(--accent)' } }, '›'),
@@ -691,7 +749,7 @@
           h('div', { class: 'front' },
             h('button', { class: 'pmain', 'aria-label': `${p.name}, her ayın ${p.day}. günü, ${fmt(p.amount)}. Düzenlemek için dokunun.` },
               ico(paid ? 'var(--green)' : days < 0 ? 'var(--red)' : 'var(--accent)', String(p.day)),
-              h('span', { class: 'tx-main' }, h('b', {}, p.name), h('small', {}, paid ? 'Bu ay ödendi' : inDays(days))),
+              h('span', { class: 'tx-main' }, h('b', {}, p.name, p.sub ? h('em', { class: 'tag' }, 'abonelik') : null), h('small', {}, paid ? 'Bu ay ödendi' : inDays(days))),
               h('span', { class: 'amt' }, fmt(p.amount))),
             h('label', { class: 'switch' }, h('input', { type: 'checkbox', role: 'switch', checked: paid, 'aria-label': `${p.name} bu ay ödendi` }), h('i'))));
       })));
@@ -800,6 +858,8 @@
     sheet.querySelector('.amount').hidden = noAmt; $('s-cap').hidden = noAmt;
     show('[data-for="named"]', !exp);
     show('[data-for="expcard"]', k === 'exp');
+    show('[data-for="sub"]', k === 'pay');
+    show('[data-for="trial"]', k === 'pay' && F.sub.checked);
     show('[data-for="goal"]', goal);
     show('[data-for="goalitem"]', goal && state.gtype === 'item');
     $('s-cur').hidden = (pay && !inc) || goal;
@@ -844,6 +904,8 @@
     F.ecard.value = kind === 'exp' ? (rec ? rec.card || '' : state.preCard || '') : '';
     state.preCard = null;
     F.keep.checked = kind === 'card' && rec ? rec.keep : state.cur === 'USD';
+    F.sub.checked = kind === 'pay' && rec ? !!rec.sub : false;
+    F.trial.value = kind === 'pay' && rec && rec.trial ? rec.trial : '';
     F.qty.value = e && e.qty ? input(e.qty) : '';
     F.price.value = e && e.qty ? input(e.price) : '';
     F.date.value = (kind === 'exp' || kind === 'xinc') && rec ? rec.date : today();
@@ -902,6 +964,7 @@
     const b = e.target.closest('button'); if (!b) return;
     state.kind = b.dataset.v; layoutSheet();
   });
+  F.sub.addEventListener('change', layoutSheet);
   F.ecard.addEventListener('change', () => {
     const c = data.cards.find((x) => x.id === F.ecard.value);
     if (c) { state.cur = c.cur; layoutSheet(); }
@@ -935,7 +998,8 @@
     const ed = state.editing, err = (r) => { $('s-err').textContent = r.errors.join(' · '); };
     if (state.kind === 'pay') {
       const old = ed && data.payments.find((p) => p.id === ed.id);
-      const v = calc.validatePayment({ id: ed && ed.id, name: F.name.value, amount: F.amount.value, day: F.day.value.trim(), note: F.note.value, paid: old ? old.paid : [] });
+      const v = calc.validatePayment({ id: ed && ed.id, name: F.name.value, amount: F.amount.value, day: F.day.value.trim(), note: F.note.value, paid: old ? old.paid : [],
+        sub: F.sub.checked, trial: F.sub.checked && F.trial.value ? F.trial.value : null });
       if (!v.ok) return err(v);
       data.payments = ed ? calc.replace(data.payments, ed.id, v.value) : calc.add(data.payments, v.value);
       hideDialogs(); commit(); toast(ed ? 'Değişiklik kaydedildi' : 'Sabit ödeme eklendi');
@@ -1179,8 +1243,8 @@
     const extras = [calc.validateExtra({ amount: 1500, date: cur + '-08', cat: 'gig', note: 'Günlük iş: taşıma' }).value, calc.validateExtra({ amount: 1200, date: calc.shiftMonth(cur, -1) + '-22', cat: 'gig', note: 'Günlük iş: garsonluk' }).value].filter((x) => x.date <= t);
     exps.push({ date: t, amount: 12.5, cur: 'USD', cat: 'food', note: 'STARBUCKS', card: '__chase', src: 'manual' });
     const goals = [calc.validateGoal({ name: 'Net servet 1 milyon', type: 'net', target: 1000000, by: calc.shiftMonth(cur, 18) + '-01', created: t }).value];
-    const pays = [['Kira', 15000, 1], ['Taşıt kredisi taksiti', 9000, 10], ['Elektrik', 900, 20], ['İnternet', 450, 28], ['Telefon', 350, 31]]
-      .map(([name, amount, day]) => calc.validatePayment({ name, amount, day, paid: day < Number(t.slice(8)) ? [cur] : [] })).filter((r) => r.ok).map((r) => r.value);
+    const pays = [['Kira', 15000, 1], ['Elektrik', 900, 20], ['İnternet', 450, 28], ['Telefon', 350, 31], ['Spotify', 70, 9, true], ['YouTube Premium', 80, 18, true, new Date(Date.parse(t + 'T00:00:00Z') + 2 * 864e5).toISOString().slice(0, 10)]]
+      .map(([name, amount, day, sub, trial]) => calc.validatePayment({ name, amount, day, sub: !!sub, trial: trial || null, paid: day < Number(t.slice(8)) ? [cur] : [] })).filter((r) => r.ok).map((r) => r.value);
     change(`Örnek veri: ${items.length} kalem, ${cards.length} kart, ${pays.length} ödeme`, () => {
       data.items = [...data.items, ...items]; data.payments = [...data.payments, ...pays]; data.cards = [...data.cards, ...cards];
       const chase = cards.find((c) => c.name === 'Chase Freedom'); exps.forEach((x) => { if (x.card === '__chase') x.card = chase ? chase.id : null; });
