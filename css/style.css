@@ -485,3 +485,11 @@ body.locked { overflow: hidden; }
 body.hide-amt :is(.lim input, .swipe.card .tx-main small:nth-of-type(2), .plan .prow:not(.head) span:nth-child(n+3), .rcard b, .rcard > small, .loan-card .delta, #exp-legend .v) {
   filter: blur(9px); -webkit-user-select: none; user-select: none;
 }
+
+/* v19: puan karnesi */
+.score-card { margin-top: 12px; border-radius: 18px; }
+.sc-head { justify-content: space-between; }
+.sc-n { font-weight: 700; color: var(--orange); font-variant-numeric: tabular-nums; }
+.sc-n.pos { color: var(--pos); }
+.sc .mico.sm { font-size: 14px; font-weight: 800; }
+.sc .tx-main small { white-space: normal; }

@@ -362,6 +362,28 @@
     return { ok: true, months: month, interest: round2(interest), order: [...ds].sort((a, b) => a.done - b.done).map((d) => ({ id: d.id, name: d.name, month: d.done })), first };
   }
 
+  /**
+   * Kredi puanı karnesi (bir para birimindeki kartlar için). Her madde: {id, level: good|warn|bad, value}.
+   * active: puan için takip edilen kartların hepsi bu dönem kullanıldı mı; util: toplam oran;
+   * ontime: son ödemesi geçmiş kartlarda bu ay ödendi işareti; age: ortalama hesap yaşı (yıl).
+   */
+  function creditReport(cards, expenses, today, cur) {
+    const cs = cards.filter((c) => c.cur === cur);
+    if (!cs.length) return null;
+    const keep = cs.filter((c) => c.keep).map((c) => keepStatus(c, expenses, today));
+    const unused = keep.filter((k) => k.level !== 'ok').length, urgent = keep.some((k) => k.level === 'urgent');
+    const u = utilization(cs, cur, today);
+    const m = monthKey(today);
+    const late = cs.filter((c) => dueDate({ day: c.dueDay }, m) < today && !isPaid(c, m) && valueAt(c, today) > 0).length;
+    const age = avgAgeYears(cs, today);
+    return [
+      { id: 'active', level: !keep.length ? 'warn' : unused === 0 ? 'good' : urgent ? 'bad' : 'warn', value: keep.length ? keep.length - unused + '/' + keep.length : null },
+      { id: 'util', level: u.ratio < 0.1 ? 'good' : u.ratio < 0.3 ? 'warn' : 'bad', value: u.ratio },
+      { id: 'ontime', level: late ? 'bad' : 'good', value: late },
+      { id: 'age', level: age === null ? 'warn' : age >= 2 ? 'good' : age >= 1 ? 'warn' : 'bad', value: age },
+    ];
+  }
+
   // ---- Kredi puanı (elle girilir) ----
   function validateScore(raw) {
     const r = raw || {};
@@ -736,7 +758,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

@@ -338,6 +338,23 @@
         h('label', { class: 'switch', title: 'Bu ay ödendi' }, h('input', { type: 'checkbox', role: 'switch', checked: paid, 'aria-label': `${c.name} bu ay ödendi` }), h('i'))));
   }
 
+  /** ABD kredi puanı karnesi: aktif kullanım, oran, zamanında ödeme, hesap yaşı. */
+  function scoreCard(t) {
+    const r = calc.creditReport(data.cards, data.expenses, t, 'USD'); if (!r) return null;
+    const ICON = { good: ['✓', 'var(--green)'], warn: ['!', 'var(--orange)'], bad: ['✕', 'var(--red)'] };
+    const TXT = {
+      active: (x) => ['Her ay kullanım', x.value === null ? 'Kartlara "Puan için her ay kullan" işaretini açın.' : x.level === 'good' ? `${x.value} kart bu dönem kullanıldı.` : `${x.value} kart kullanıldı; diğerlerine kesimden önce küçük bir harcama yapın.`],
+      util: (x) => ['Borç oranı (hedef %10 altı)', x.level === 'good' ? `Toplam oran ${pct(x.value)}, harika.` : `Toplam oran ${pct(x.value)}; kesimden önce ödeyip %10 altına indirin.`],
+      ontime: (x) => ['Zamanında ödeme', x.value ? `${x.value} kartın bu ayki son ödeme günü geçti ama "ödendi" işaretli değil.` : 'Geciken ödeme yok. Otomatik ödeme (autopay) kurmak garantiler.'],
+      age: (x) => ['Hesap yaşı', x.value === null ? 'Kartlara açılış tarihi girin.' : `Ortalama ${x.value.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} yıl; eski kartları kapatmayın.`],
+    };
+    const good = r.filter((x) => x.level === 'good').length;
+    return h('div', { class: 'group score-card' },
+      h('div', { class: 'cell sc-head' }, h('b', {}, 'Puan karnesi'), h('span', { class: 'sc-n ' + (good === 4 ? 'pos' : '') }, `${good}/4`)),
+      r.map((x) => { const [t1, t2] = TXT[x.id](x), [ic, col] = ICON[x.level];
+        return h('div', { class: 'cell ms sc' }, h('span', { class: 'mico sm', style: { background: col } }, ic), h('span', { class: 'tx-main' }, t1, h('small', {}, t2))); }));
+  }
+
   function renderCards() {
     if (!data.cards.length) {
       fill($('cards'), h('div', { class: 'empty' }, h('b', {}, 'Henüz kart yok'), 'Kredi kartlarınızı + → Kart ile ekleyin. Borç oranınızı, hesap kesim ve son ödeme günlerini burada takip edersiniz.'));
@@ -352,6 +369,7 @@
             h('p', { class: 'big', style: { color: LEVEL[lv][0] } }, pct(u.ratio), h('span', { class: 'lvl' }, LEVEL[lv][1])),
             meter(u.ratio),
             h('p', { class: 'cap' }, `Borç ${fmtC(u.balance, cur)} / Limit ${fmtC(u.limit, cur)}`)),
+          cur === 'USD' ? scoreCard(t) : null,
           h('div', { class: 'group cardlist' }, data.cards.filter((c) => c.cur === cur).map(cardRow)),
         ];
       }), age !== null ? h('p', { class: 'foot' }, `Ortalama hesap yaşı: ${age.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} yıl. Eski kartları kapatmamak yaşı korur.`) : null);

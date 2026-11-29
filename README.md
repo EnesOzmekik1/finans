@@ -24,6 +24,7 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
   - Kart başına ve toplam borç oranı (borç ÷ limit): %10 altı çok iyi, %30 altı iyi, %50 altı dikkat, üstü yüksek.
   - Toplam limit + kullanılabilir limit girilirse borç otomatik (limit − kullanılabilir); hesap kesim ve son ödeme günü; kesimden önce "şu kadar öde → %9 bildirilsin" önerisi; "bu ay ödendi" anahtarı ve ardışık zamanında ödeme sayısı; ortalama hesap yaşı.
   - **Puan için aktif tut:** karta "Puan için her ay kullan" işareti (ABD kartında varsayılan açık); ekstre dönemindeki harcama kartta görünür, kesime 7 gün kala harcama yoksa Özet'te ve kartta uyarı; kartta "＋ Harcama"; harcama ve ekstre yüklemede kart seçimi; takvimde kesimden 5 gün önce hatırlatma.
+  - **Puan karnesi (ABD kartları):** her ay kullanım, borç oranı (%10 hedef), zamanında ödeme, hesap yaşı; her maddede yapılacak öneri.
   - **Borç kapatma planı** (para birimi başına): "ayda şu kadar ödeyebilirim" + yöntem (yüksek faiz önce / küçük borç önce) → borçsuz kalma tarihi, toplam faiz, bu ay hangi karta ne kadar, kapanma sırası. Kartlara isteğe bağlı faiz (ABD: yıllık APR, TR: aylık).
   - Kredi puanı: ayda bir elle girilir (Credit Karma / banka), çizgi grafik.
 - **＋ paneli:** Varlık · Borç · Kart · Sabit seçimi, ₺/$ seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
@@ -65,7 +66,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 80 test, bağımlılık yok (Node 18+)
+node --test tests/        # 81 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

@@ -88,6 +88,9 @@
   7. Yedekten yükleme "geri al"ı tercihleri geri almıyordu. 8. "Tüm veriyi sil" limitleri ve planı bırakıyordu.
 - 80 test.
 
+## v19 — İyileştirme turu 5: puan karnesi (2026-11-30)
+- [x] `creditReport` (active / util / ontime / age, good-warn-bad) + Kartlar'da ABD kartları için "Puan karnesi" (x/4, öneriler). Tarayıcıda denendi; 81 test. Düzeltilen: test beklentisi (yaş ortalaması), olumlu cümle başlıkları nötrleştirildi.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

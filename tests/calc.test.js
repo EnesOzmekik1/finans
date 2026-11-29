@@ -550,3 +550,16 @@ test('şifre özeti: tuzlu, kararlı, farklı şifrede farklı', async () => {
   assert.notEqual(a, await c.hashPin('1234', c.newSalt()));
   assert.ok(c.validPin('0007') && !c.validPin('123') && !c.validPin('12a4'));
 });
+
+test('kredi puanı karnesi', () => {
+  const mk = (o) => c.validateCard({ name: 'K', cur: 'USD', limit: 1000, closeDay: 15, dueDay: 10, history: [E('2026-10-01', 50)], ...o }).value;
+  const a = mk({ id: 'a', opened: '2023-01-01', paid: ['2026-11'] }), b = mk({ id: 'b', opened: '2025-06-01' });
+  const ex = [c.validateExpense({ amount: 5, cur: 'USD', date: '2026-11-20', card: 'a' }).value];
+  const r = Object.fromEntries(c.creditReport([a, b], ex, '2026-11-29', 'USD').map((x) => [x.id, x]));
+  assert.deepEqual([r.active.level, r.active.value], ['warn', '1/2']); // b kullanılmadı, kesime 16 gün
+  assert.deepEqual([r.util.level, r.util.value], ['good', 0.05]);
+  assert.deepEqual([r.ontime.level, r.ontime.value], ['bad', 1]); // b'nin 10 Kasım ödemesi işaretlenmemiş
+  assert.equal(r.age.level, 'good'); // (3,9 + 1,5) / 2 ≈ 2,7 yıl
+  assert.equal(c.creditReport([a], [], '2026-11-29', 'TRY'), null);
+  assert.equal(c.creditReport([a, b], [], '2026-12-12', 'USD')[0].level, 'bad', 'kesime 3 gün, harcama yok');
+});
