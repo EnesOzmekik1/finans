@@ -295,6 +295,57 @@
     return errors.length ? { ok: false, errors } : { ok: true, errors, value: { date: r.date, value } };
   }
 
+  // ---- Takvim (.ics) ----
+  const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => '\\' + m).replace(/\r?\n/g, ' ');
+  const ymd = (d) => d.replace(/-/g, '');
+  /** Ayın d. günü; kısa aylarda son gün (RRULE: d>28 ise 28..d içinden en büyüğü). */
+  function monthlyRule(d) {
+    if (d <= 28) return `RRULE:FREQ=MONTHLY;BYMONTHDAY=${d}`;
+    const days = []; for (let x = 28; x <= d; x++) days.push(x);
+    return `RRULE:FREQ=MONTHLY;BYMONTHDAY=${days.join(',')};BYSETPOS=-1`;
+  }
+  /** Bugünden itibaren ayın d. gününe denk gelen ilk tarih (bugün dahil). */
+  function firstOn(d, today) {
+    const m = monthKey(today), x = dueDate({ day: d }, m);
+    return x >= today ? x : dueDate({ day: d }, shiftMonth(m, 1));
+  }
+  /**
+   * Her ay tekrarlayan tüm gün etkinlikleri: sabit ödemeler, kart son ödeme ve hesap kesim günleri.
+   * Uyarılar: bir gün önce 09:00 ve o gün 09:00. events: [{uid, day, title, note}]
+   */
+  function buildICS(events, today, stamp) {
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Finans//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Finans ödemeleri'];
+    for (const e of events) {
+      const start = firstOn(e.day, today), end = calcNext(start);
+      L.push('BEGIN:VEVENT', `UID:${e.uid}@finans`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${ymd(start)}`, `DTEND;VALUE=DATE:${ymd(end)}`,
+        monthlyRule(e.day), `SUMMARY:${icsText(e.title)}`);
+      if (e.note) L.push(`DESCRIPTION:${icsText(e.note)}`);
+      L.push('TRANSP:TRANSPARENT',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(e.title)}`, 'TRIGGER:-PT15H', 'END:VALARM',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(e.title)}`, 'TRIGGER:PT9H', 'END:VALARM',
+        'END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    return L.map(fold).join('\r\n') + '\r\n';
+  }
+  /** RFC 5545: 75 bayttan uzun satırlar CRLF + boşlukla katlanır. */
+  function fold(line) {
+    const enc = new TextEncoder(), out = [];
+    let cur = '', n = 0;
+    for (const ch of line) {
+      const b = enc.encode(ch).length;
+      if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; n = 0; }
+      cur += ch; n += b;
+    }
+    out.push(cur);
+    return out.join('\r\n ');
+  }
+  /** Bir sonraki gün (YYYY-AA-GG). */
+  function calcNext(d) {
+    const t = new Date(Date.parse(d + 'T00:00:00Z') + 864e5);
+    return t.toISOString().slice(0, 10);
+  }
+
   // Değişmez liste işlemleri
   const add = (list, x) => [...list, x];
   const replace = (list, id, x) => list.map((t) => (t.id === id ? { ...x, id } : t));
@@ -304,7 +355,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

@@ -263,3 +263,36 @@ test('parseMarket bilinen sembolleri alır, bozukları atlar', () => {
   assert.throws(() => c.parseMarket(null));
   assert.equal(c.parseMarket({ USD: { Selling: 1 } }).updated, null);
 });
+
+test('monthlyRule kısa aylar için son gün', () => {
+  assert.equal(c.monthlyRule(5), 'RRULE:FREQ=MONTHLY;BYMONTHDAY=5');
+  assert.equal(c.monthlyRule(28), 'RRULE:FREQ=MONTHLY;BYMONTHDAY=28');
+  assert.equal(c.monthlyRule(30), 'RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1');
+  assert.equal(c.monthlyRule(31), 'RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1');
+});
+
+test('buildICS: geçerli takvim, sıradaki tarih, uyarılar, kaçış', () => {
+  const ics = c.buildICS([
+    { uid: 'p1', day: 5, title: 'Kira; ödeme, ₺15.000', note: 'satır1\nsatır2' },
+    { uid: 'c1', day: 31, title: 'Kart son ödeme' },
+  ], '2025-02-10', '20250210T000000Z');
+  const lines = ics.split('\r\n');
+  assert.equal(lines[0], 'BEGIN:VCALENDAR');
+  assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
+  assert.equal(lines.filter((l) => l === 'BEGIN:VEVENT').length, 2);
+  assert.ok(lines.includes('DTSTART;VALUE=DATE:20250305'), 'gün geçtiyse gelecek ay');
+  assert.ok(lines.includes('DTEND;VALUE=DATE:20250306'));
+  assert.ok(lines.includes('DTSTART;VALUE=DATE:20250228'), '31 → şubat sonu');
+  assert.ok(lines.includes('SUMMARY:Kira\\; ödeme\\, ₺15.000'));
+  assert.ok(lines.includes('DESCRIPTION:satır1 satır2'));
+  assert.equal(lines.filter((l) => l.startsWith('TRIGGER:')).length, 4);
+  assert.ok(lines.includes('UID:p1@finans'));
+});
+
+test('buildICS uzun satırları 75 bayta katlar', () => {
+  const ics = c.buildICS([{ uid: 'x', day: 1, title: 'Ç'.repeat(60) }], '2025-01-01', '20250101T000000Z');
+  const enc = new TextEncoder();
+  for (const l of ics.split('\r\n')) assert.ok(enc.encode(l).length <= 75, l);
+  assert.ok(ics.includes('\r\n Ç'));
+  assert.ok(ics.replace(/\r\n /g, '').includes('SUMMARY:' + 'Ç'.repeat(60)));
+});

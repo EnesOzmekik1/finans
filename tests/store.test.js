@@ -19,7 +19,7 @@ const SC = { date: '2025-01-01', value: 742 };
 test('boş depo varsayılanları verir; anahtar ft.v2', () => {
   assert.equal(S.KEY, 'ft.v2');
   assert.deepEqual(S.createStore(fake()).load(), S.defaults());
-  assert.deepEqual(S.defaults().settings, { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null });
+  assert.deepEqual(S.defaults().settings, { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null, hide: false, onboarded: false });
 });
 
 test('eski v1 verisi okunmaz (taşınmaz)', () => {
@@ -30,7 +30,7 @@ test('kaydet → yükle gidiş dönüşü', () => {
   const st = S.createStore(fake());
   const d = S.defaults();
   d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
-  d.settings = { theme: 'dark', lastBackup: '2025-03-02', rate: 50.79, rateDate: '2025-03-02', rateSrc: 'api' };
+  d.settings = { theme: 'dark', lastBackup: '2025-03-02', rate: 50.79, rateDate: '2025-03-02', rateSrc: 'api', hide: true, onboarded: true };
   assert.equal(st.save(d), true);
   assert.deepEqual(st.load(), d);
 });
@@ -101,4 +101,10 @@ test('sanitize piyasa kaydını temizler', () => {
   assert.deepEqual(S.sanitize({ market: mk }).market, { fetched: mk.fetched, updated: mk.updated, rows: [{ id: 'USD', price: 50.7, change: 0.1 }] });
   assert.equal(S.sanitize({ market: { fetched: 'x', rows: [] } }).market, null);
   assert.equal(S.defaults().market, null);
+});
+
+test('hide ve onboarded yalnızca true kabul eder', () => {
+  const d = S.sanitize({ settings: { hide: 'evet', onboarded: 1 } });
+  assert.deepEqual([d.settings.hide, d.settings.onboarded], [false, false]);
+  assert.equal(S.sanitize({ settings: { hide: true } }).settings.hide, true);
 });

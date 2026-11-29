@@ -62,7 +62,7 @@
     };
 
     /** Tek seri çubuk; negatif değerler sıfır çizgisinin altında kırmızı. series: [{label, v}] */
-    api.drawBars = function (canvas, series, emptyMsg) {
+    api.drawBars = function (canvas, series, emptyMsg, active) {
       const { ctx, w, h } = setup(canvas);
       const hi = Math.max(0, ...series.map((s) => s.v)), lo = Math.min(0, ...series.map((s) => s.v));
       if (!hi && !lo) return empty(ctx, w, h, emptyMsg || 'Veri yok');
@@ -80,6 +80,7 @@
       series.forEach((s, i) => {
         const x = padL + gw * i + gw / 2;
         const bh = Math.abs(yOf(s.v) - y0);
+        ctx.globalAlpha = active == null || active === i ? 1 : 0.35;
         if (bh > 0) {
           const g = ctx.createLinearGradient(0, s.v < 0 ? y0 : y0 - bh, 0, s.v < 0 ? y0 + bh : y0);
           const c1 = s.v < 0 ? css('--red') : css('--accent'), c2 = s.v < 0 ? css('--orange') : css('--indigo');
@@ -89,8 +90,9 @@
           ctx.roundRect ? ctx.roundRect(x - bw / 2, y, bw, bh, r) : ctx.rect(x - bw / 2, y, bw, bh);
           ctx.fill();
         }
-        ctx.fillStyle = css('--label2'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        if (series.length <= 6 || i % 2 === (series.length - 1) % 2) ctx.fillText(s.label, x, h - padB + 5);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = active === i ? css('--label') : css('--label2'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        if (active === i || series.length <= 6 || i % 2 === (series.length - 1) % 2) ctx.fillText(s.label, x, h - padB + 5);
       });
     };
 

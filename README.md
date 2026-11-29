@@ -25,6 +25,9 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **＋ paneli:** Varlık · Borç · Kart · Sabit seçimi, ₺/$ seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
 - **Piyasa:** dolar, euro, gram altın, çeyrek altın ve BIST 100; "Fiyatları güncelle" ile anlık (satış fiyatı, günlük % değişim). Güncelleme dolar kurunu da yeniler.
 - **Sabit** (Kartlar sekmesinin üstünden): aylık toplam, bu ay ödenen/kalan, sıradaki ödeme, ayın gününe göre liste, "bu ay ödendi" anahtarı (her ay sıfırlanır). 31 gibi günler kısa aylarda ayın son gününe kayar.
+- **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
+- **Gizlilik düğmesi:** Özet'teki göz simgesi tutarları bulanıklaştırır.
+- **İlk açılış ekranı**, Varlıklar'da dağılım özeti, son 12 ay grafiğinde dokunarak ay seçme.
 - **Ayarlar** (Özet'in sağ üstünden): dolar kuru (internetten veya elle), tema (Otomatik/Açık/Koyu), JSON yedek (iPhone paylaşım menüsüyle Dosyalar/iCloud/AirDrop), yedekten geri yükleme, örnek veri, tüm veriyi silme (geri alınabilir).
 - **iPhone uyumu:** güvenli alan boşlukları, en az 44pt dokunma alanları, ≥16px girdiler, karanlık mod.
 
@@ -46,7 +49,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 47 test, bağımlılık yok (Node 18+)
+node --test tests/        # 52 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

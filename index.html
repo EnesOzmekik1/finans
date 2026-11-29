@@ -26,6 +26,7 @@
   <header class="large"><h1>Özet</h1>
     <button class="txt strong gear" data-go="settings">Ayarlar</button></header>
   <div class="hero-card" id="hero">
+    <button type="button" class="eye" id="eye" aria-label="Tutarları gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
     <p class="cap">Net servet</p>
     <p class="big" id="net"></p>
     <p class="delta" id="delta"></p>
@@ -44,6 +45,7 @@
   </div>
   <h2 class="gh">Son 12 ay</h2>
   <div class="group pad">
+    <p class="bars-tip" id="bars-tip"></p>
     <canvas id="bars" class="bars" role="img" aria-label="Son 12 ayın net serveti"></canvas>
   </div>
   <p class="foot">Her ayın son günündeki net servet (varlıklar − borçlar).</p>
@@ -85,6 +87,7 @@
     </div>
   </div>
   <div id="p-next"></div>
+  <div class="group cal"><button class="cell link center" data-ics>Ödemeleri takvime aktar</button></div>
   <div id="pays"></div>
   <p class="foot">Ödediğinizde anahtarı açın; işaret her ay yeniden başlar.</p>
 </section>
@@ -107,6 +110,9 @@
     <button class="cell link" data-rate>Kuru internetten güncelle</button>
   </div>
   <p class="foot" id="rate-info"></p>
+  <h2 class="gh">Hatırlatıcılar</h2>
+  <div class="group"><button class="cell link" data-ics>Ödemeleri takvime aktar</button></div>
+  <p class="foot">Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri, her ay tekrarlayan etkinlikler olarak iPhone Takvimi'ne eklenir. Takvim bir gün önce ve o sabah 09:00'da bildirim gönderir. Ödemeleri değiştirince yeniden aktarın; önce Takvim'deki "Finans ödemeleri" etkinliklerini silin, yoksa çift görünür.</p>
   <h2 class="gh">Görünüm</h2>
   <div class="group pad">
     <div class="seg" id="theme" role="radiogroup" aria-label="Tema">
@@ -180,6 +186,23 @@
     <div class="group" id="s-del-wrap" hidden><button type="button" class="cell danger center" id="s-del">Sil</button></div>
   </div>
 </form>
+
+<!-- İLK AÇILIŞ -->
+<div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="w-title" hidden>
+  <div class="w-in">
+    <div class="w-logo" aria-hidden="true">₺</div>
+    <h1 id="w-title">Finans'a hoş geldin</h1>
+    <p class="w-sub">Paranın tamamı tek ekranda. Veriler yalnızca bu telefonda kalır.</p>
+    <ul class="w-list">
+      <li><span class="mico w1">₺</span><span><b>Net servet</b><small>Nakit, banka, altın, döviz, hisse, ev, araba ve borçlar</small></span></li>
+      <li><span class="mico w2">%</span><span><b>Kredi kartları</b><small>Borç oranı, kesim günü önerisi ve kredi puanı</small></span></li>
+      <li><span class="mico w3">↗</span><span><b>Piyasa</b><small>Dolar, euro, altın ve BIST 100 tek dokunuşla</small></span></li>
+      <li><span class="mico w4">◷</span><span><b>Hatırlatıcı</b><small>Ödeme günlerini takvime aktar, bildirim al</small></span></li>
+    </ul>
+    <button type="button" class="w-btn" id="w-start">Başla</button>
+    <button type="button" class="w-btn2" id="w-sample">Örnek veriyle dene</button>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button type="button" id="toast-btn" hidden></button></div>
 

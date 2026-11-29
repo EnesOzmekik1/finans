@@ -6,7 +6,7 @@
   const KEY = 'ft.v2';
   const APP = 'finans';
 
-  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null }, market: null });
+  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null, hide: false, onboarded: false }, market: null });
 
   /** Puanlar: geçerliler, tarih başına bir (son yazılan), sıralı. */
   const cleanScores = (list) => (Array.isArray(list) ? list : []).map(calc.validateScore).filter((r) => r.ok)
@@ -39,6 +39,8 @@
       } catch (e) { /* bozuk → yok say */ }
     }
     if (['light', 'dark', 'auto'].includes(s.theme)) d.settings.theme = s.theme;
+    d.settings.hide = s.hide === true;
+    d.settings.onboarded = s.onboarded === true;
     if (calc.isDate(s.lastBackup)) d.settings.lastBackup = s.lastBackup;
     return d;
   }

@@ -175,9 +175,22 @@
 
   function drawCharts() {
     const t = today(), bt = calc.byType(data.items, t, rate());
-    charts.drawPie($('pie'), bt.map((x) => ({ value: x.total, color: calc.typeInfo(x.type).color })), money0.format(calc.netWorthAt(data.items, t, rate()).assets), 'Henüz varlık yok');
-    charts.drawBars($('bars'), calc.monthlyNetWorth(all(), thisMonth(), 12, rate()).map((m) => ({ label: charts.monthLabel(m.month), v: m.net })), 'Henüz kayıt yok');
+    charts.drawPie($('pie'), bt.map((x) => ({ value: x.total, color: calc.typeInfo(x.type).color })), data.settings.hide ? '•••' : money0.format(calc.netWorthAt(data.items, t, rate()).assets), 'Henüz varlık yok');
+    const ser = calc.monthlyNetWorth(all(), thisMonth(), 12, rate());
+    if (state.bar == null || state.bar >= ser.length) state.bar = ser.length - 1;
+    charts.drawBars($('bars'), ser.map((m) => ({ label: charts.monthLabel(m.month), v: m.net })), 'Henüz kayıt yok', state.bar);
+    const sel = ser[state.bar], prev = ser[state.bar - 1];
+    $('bars-tip').textContent = ser.some((m) => m.net) ? `${charts.monthLong(sel.month)}: ${neg(sel.net)}` + (prev && prev.net ? `  (${signed(calc.round2(sel.net - prev.net))})` : '') : '';
   }
+
+  // Grafiğe dokun/kaydır: o ayı seç
+  function pickBar(e) {
+    const cv = $('bars'), r = cv.getBoundingClientRect(), padL = 40, n = 12;
+    const i = Math.floor(((e.clientX - r.left - padL) / (r.width - padL)) * n);
+    if (i >= 0 && i < n && i !== state.bar) { state.bar = i; drawCharts(); }
+  }
+  $('bars').addEventListener('pointerdown', (e) => { pickBar(e); $('bars').setPointerCapture?.(e.pointerId); });
+  $('bars').addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') pickBar(e); });
 
   // ---- VARLIKLAR ----
   function itemSub(it) {
@@ -203,7 +216,12 @@
     const head = (name, total, debt) => h('h3', { class: 'day' }, h('span', {}, name), h('span', {}, (debt ? '−' : '') + fmt(total)));
     const sumOf = (list) => calc.round2(list.reduce((a, it) => a + calc.toTry(calc.lastEntry(it).value, it.cur, rate()), 0));
     const debts = data.items.filter((it) => it.kind === 'debt');
-    fill($('items'),
+    const bt = calc.byType(data.items, today(), rate()), tot = bt.reduce((a, x) => a + x.total, 0);
+    const top = h('div', { class: 'group pad isum' },
+      h('span', { class: 'cap' }, 'Toplam varlık'), h('p', { class: 'big amtx' }, fmt(tot)),
+      h('span', { class: 'stack', 'aria-hidden': 'true' }, bt.map((x) => h('i', { style: { width: x.share * 100 + '%', background: calc.typeInfo(x.type).color } }))),
+      h('span', { class: 'chipset' }, bt.map((x) => h('span', { class: 'chip' }, dot(calc.typeInfo(x.type).color), `${calc.typeInfo(x.type).name} %${Math.round(x.share * 100)}`))));
+    fill($('items'), top,
       groups.filter((g) => g.t.kind === 'asset').map((g) => [head(g.t.name, sumOf(g.list)), h('div', { class: 'group' }, g.list.map(itemRow))]),
       debts.length ? [head('Borçlar (kartlar hariç)', sumOf(debts), true), h('div', { class: 'group' }, groups.filter((g) => g.t.kind === 'debt').flatMap((g) => g.list).map(itemRow))] : null);
   }
@@ -601,6 +619,38 @@
   }
   $('market-btn').addEventListener('click', fetchMarket);
 
+  // ---- TAKVİM ----
+  async function exportCalendar() {
+    const ev = [
+      ...data.payments.map((p) => ({ uid: 'p-' + p.id, day: p.day, title: `${p.name} ödemesi · ${money0.format(p.amount)}`, note: 'Finans: sabit ödeme' })),
+      ...data.cards.flatMap((c) => [
+        { uid: 'cd-' + c.id, day: c.dueDay, title: `${c.name} son ödeme günü`, note: 'Finans: zamanında ödeme kredi puanının en önemli parçası.' },
+        { uid: 'cc-' + c.id, day: c.closeDay, title: `${c.name} hesap kesimi`, note: `Finans: borç oranını %10 altına indirmek için kesimden önce ödeme yapın. Limit ${fmtC0(c.limit, c.cur)}.` },
+      ]),
+    ];
+    if (!ev.length) return toast('Takvime aktarılacak ödeme veya kart yok');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const file = new File([calc.buildICS(ev, today(), stamp)], 'finans-odemeler.ics', { type: 'text/calendar' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Finans ödemeleri' }); toast(`${ev.length} hatırlatıcı hazır: listeden Takvim'i seçin`); }
+      catch (err) { if (err.name !== 'AbortError') toast('Paylaşılamadı: ' + err.message); }
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const a = h('a', { href: url, download: file.name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`${ev.length} hatırlatıcı indirildi: dosyayı açıp "Tümünü ekle"ye dokunun`);
+  }
+  document.querySelectorAll('[data-ics]').forEach((b) => b.addEventListener('click', exportCalendar));
+
+  // ---- GİZLİLİK (tutarları gizle) ----
+  $('eye').addEventListener('click', () => { data.settings.hide = !data.settings.hide; commit(); });
+
+  // ---- İLK AÇILIŞ ----
+  function finishWelcome() { $('welcome').hidden = true; data.settings.onboarded = true; commit(); }
+  $('w-start').addEventListener('click', () => { finishWelcome(); toast('Başlamak için alttaki + düğmesine dokunun'); });
+  $('w-sample').addEventListener('click', () => { finishWelcome(); $('sample').click(); });
+
   // ---- AYARLAR ----
   function renderSettings() {
     if (document.activeElement !== $('rate-in')) $('rate-in').value = rate() ? rate2(rate()) : '';
@@ -681,6 +731,8 @@
 
   // ---- render ----
   function render() {
+    document.body.classList.toggle('hide-amt', data.settings.hide);
+    $('eye').setAttribute('aria-label', data.settings.hide ? 'Tutarları göster' : 'Tutarları gizle');
     applyTheme(); renderSummary(); renderItems(); renderCards(); renderPays(); renderMarket(); renderSettings();
     $('pays-link').textContent = data.payments.length ? `${fmt(calc.monthTotal(data.payments))} / ay` : '';
   }
@@ -692,6 +744,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
   render();
+  if (!data.settings.onboarded && !data.items.length && !data.cards.length && !data.payments.length) $('welcome').hidden = false;
   if (!persistent) toast('Tarayıcı depolaması kapalı: veriler sayfa kapanınca kaybolur.');
 
   // Çevrimdışı çalışma: yalnızca HTTPS'te (yerel geliştirmede eski önbellek karışmasın diye ?sw=1 ile)
