@@ -54,6 +54,7 @@
     { id: 'crypto', kind: 'asset', name: 'Kripto', color: '#ff9500', qty: true },
     { id: 'estate', kind: 'asset', name: 'Gayrimenkul', color: '#a2845e' },
     { id: 'vehicle', kind: 'asset', name: 'Araç', color: '#30b0c7' },
+    { id: 'receivable', kind: 'asset', name: 'Alacak', color: '#00c7be' }, // başkasının size borcu
     { id: 'other', kind: 'asset', name: 'Diğer', color: '#8e8e93' },
     { id: 'loan', kind: 'debt', name: 'Kredi', color: '#ff3b30' },
     { id: 'card', kind: 'debt', name: 'Kredi kartı', color: '#ff6961', hidden: true }, // kartlar artık Kartlar bölümünde

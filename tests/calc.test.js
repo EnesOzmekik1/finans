@@ -406,3 +406,10 @@ test('mergeExpenses yinelenenleri atar', () => {
   const r2 = c.mergeExpenses(r1.list, [{ date: '2026-11-03', amount: 5, note: 'A' }, { date: '2026-11-04', amount: 5, note: 'A' }]);
   assert.deepEqual([r2.added, r2.dup, r2.list.length], [1, 1, 2]);
 });
+
+test('alacak varlık türü', () => {
+  assert.ok(c.typesOf('asset').some((t) => t.id === 'receivable'));
+  const a = c.validateItem({ kind: 'asset', type: 'receivable', name: "Ahmet'in borcu", history: [E('2026-11-29', '2.500')] });
+  assert.ok(a.ok);
+  assert.equal(c.netWorthAt([a.value], '2026-11-29').net, 2500);
+});

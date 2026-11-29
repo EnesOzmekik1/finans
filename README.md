@@ -18,9 +18,10 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
   - Dokununca değer güncellenir; her güncelleme o günün kaydı olur (aynı gün tekrar güncellenirse üzerine yazılır), değer geçmişi panelde görünür.
   - Altın/döviz/hisse/kripto için isteğe bağlı **miktar × birim fiyat** (ör. 10 gr × 3.000 ₺ → 30.000 ₺). Fiyatlar elle girilir; uygulama internetten fiyat çekmez.
   - **Sola kaydırınca silme**, ardından "Geri al".
+- **Alacaklar:** başkasının size borcu "Alacak" türünde varlık olarak girilir.
 - **Kartlar:** ABD ($) ve Türkiye (₺) kartları ayrı gruplarda, her biri kendi para biriminde.
   - Kart başına ve toplam borç oranı (borç ÷ limit): %10 altı çok iyi, %30 altı iyi, %50 altı dikkat, üstü yüksek.
-  - Hesap kesim ve son ödeme günü; kesimden önce "şu kadar öde → %9 bildirilsin" önerisi; "bu ay ödendi" anahtarı ve ardışık zamanında ödeme sayısı; ortalama hesap yaşı.
+  - Toplam limit + kullanılabilir limit girilirse borç otomatik (limit − kullanılabilir); hesap kesim ve son ödeme günü; kesimden önce "şu kadar öde → %9 bildirilsin" önerisi; "bu ay ödendi" anahtarı ve ardışık zamanında ödeme sayısı; ortalama hesap yaşı.
   - Kredi puanı: ayda bir elle girilir (Credit Karma / banka), çizgi grafik.
 - **＋ paneli:** Varlık · Borç · Kart · Sabit seçimi, ₺/$ seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
 - **Piyasa:** dolar, euro, gram altın, çeyrek altın ve BIST 100; "Fiyatları güncelle" ile anlık (satış fiyatı, günlük % değişim). Güncelleme dolar kurunu da yeniler.
@@ -54,7 +55,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 62 test, bağımlılık yok (Node 18+)
+node --test tests/        # 63 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

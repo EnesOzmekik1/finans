@@ -76,6 +76,7 @@
     card: ['M3 6h18v12H3z', 'M3 10h18', 'M6.5 14.5h4'],
     'debt-other': ['M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z', 'M9 8h6M9 11.5h6M9 15h4'],
     coin: ['C12 12 8.5', 'C12 12 5', 'M12 3.5v1.5M12 19v1.5'],
+    receivable: ['C9 8 3.5', 'M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6', 'M15.5 11h6M18.5 8l3 3-3 3'],
   };
   const NS = 'http://www.w3.org/2000/svg';
   /** Simge: 'M…' path, 'C x y r' daire. */
@@ -301,7 +302,8 @@
           ico(LEVEL[lv][0], pct(r).replace('%', '')),
           h('span', { class: 'tx-main' },
             h('b', { class: 'cname' }, svgIcon('card'), c.name),
-            h('small', {}, `${fmtC0(b, c.cur)} / ${fmtC0(c.limit, c.cur)} · ${pct(r)} ${LEVEL[lv][1].toLocaleLowerCase('tr')}`),
+            h('small', {}, `Borç ${fmtC0(b, c.cur)} / ${fmtC0(c.limit, c.cur)} · ${pct(r)} ${LEVEL[lv][1].toLocaleLowerCase('tr')}`),
+            h('small', {}, `Kullanılabilir ${fmtC0(Math.max(0, c.limit - b), c.cur)}`),
             meter(r),
             h('small', {}, `Kesim ${shortDate(nc.date)} · Son ödeme ${shortDate(due)}`),
             h('small', { class: paid ? 'ok' : '' }, paid ? `Bu ay ödendi${streak > 1 ? ` · ${streak} aydır zamanında` : ''}` : streak ? `${streak} aydır zamanında ödendi` : 'Bu ay ödenmedi'),
@@ -671,12 +673,13 @@
     show('[data-for="pay"]', pay);
     show('[data-for="card"]', card);
     sheet.querySelector('[data-for="qty"] + [data-for="qty"] span').textContent = `Birim fiyat (${state.cur === 'USD' ? '$' : '₺'})`;
-    F.name.placeholder = goal ? 'Örn. Ev peşinatı' : pay ? 'Örn. Kira' : card ? 'Örn. Chase Freedom' : k === 'debt' ? 'Örn. Konut kredisi' : { gold: 'Örn. Gram altın', fx: 'Örn. Dolar', stock: 'Örn. Endeks fonu', crypto: 'Örn. Bitcoin', estate: 'Örn. Ev', vehicle: 'Örn. Araba' }[state.type] || 'Örn. Vadesiz hesap';
+    F.name.placeholder = goal ? 'Örn. Ev peşinatı' : pay ? 'Örn. Kira' : card ? 'Örn. Chase Freedom' : k === 'debt' ? 'Örn. Konut kredisi' : { gold: 'Örn. Gram altın', fx: 'Örn. Dolar', stock: 'Örn. Endeks fonu', crypto: 'Örn. Bitcoin', estate: 'Örn. Ev', vehicle: 'Örn. Araba', receivable: "Örn. Ahmet'in borcu" }[state.type] || 'Örn. Vadesiz hesap';
     $('s-hint').textContent = qtyMode() ? 'Miktar ve birim fiyat girerseniz değer otomatik hesaplanır. Fiyatı güncel piyasadan siz girin.'
       : pay ? '31 gibi günler kısa aylarda ayın son gününe kayar.'
       : exp ? 'Kategoriyi seçin; not isteğe bağlı (ör. yer adı).'
       : goal ? { net: 'Net servetiniz bu tutara ulaşınca hedef tamamlanır.', item: 'Seçtiğiniz varlığın değeri bu tutara ulaşınca tamamlanır.', debt: 'Bugünkü toplam borcunuz başlangıç kabul edilir; borçlar 0 olunca tamamlanır.' }[state.gtype] + ' Tarih girerseniz ayda ne kadar gerektiği hesaplanır.'
-      : card ? 'Borç yoksa 0 yazın. Hesap kesim günü: ekstrenin kesildiği gün (borç bu gün bildirilir). Açılış tarihi ortalama hesap yaşı için.'
+      : k === 'asset' && state.type === 'receivable' ? 'Size borcu olan kişi ve tutar. Net servete varlık olarak eklenir; geri ödenince değeri 0 yapın veya silin.'
+      : card ? 'Toplam limit ile kullanılabilir limiti girerseniz borç otomatik hesaplanır (limit − kullanılabilir). Ya da borcu doğrudan yazın; borç yoksa 0. Hesap kesim günü: ekstrenin kesildiği gün (borç bu gün bildirilir). Açılış tarihi ortalama hesap yaşı için.'
       : k === 'debt' ? 'Kalan borç tutarını girin; net servetten düşülür. Kredi kartları için Kart seçin.' : '';
   }
 
@@ -700,6 +703,7 @@
     F.day.value = kind === 'pay' && rec ? String(rec.day) : '';
     const cd = kind === 'card' && rec;
     F.limit.value = cd ? input(rec.limit) : '';
+    F.avail.value = cd ? input(calc.round2(Math.max(0, rec.limit - calc.lastEntry(rec).value))) : '';
     F.closeDay.value = cd ? String(rec.closeDay) : '';
     F.dueDay.value = cd ? String(rec.dueDay) : '';
     F.opened.value = cd && rec.opened ? rec.opened : '';
@@ -718,13 +722,21 @@
   }
   // Tutar alanı yazılan rakam kadar genişler; böylece para simgesiyle birlikte ortada kalır
   function sizeAmount() { F.amount.style.width = ((F.amount.value || '0').length + 0.6) + 'ch'; }
-  F.amount.addEventListener('input', () => { F.qty.value = F.price.value = ''; sizeAmount(); });
+  F.amount.addEventListener('input', () => { F.qty.value = F.price.value = F.avail.value = ''; sizeAmount(); });
   // Miktar × fiyat → tutar
   const syncQty = () => {
     const q = calc.parseAmount(F.qty.value), p = calc.parseAmount(F.price.value);
     if (q > 0 && p > 0) { F.amount.value = input(calc.round2(q * p)); sizeAmount(); }
   };
   F.qty.addEventListener('input', syncQty);
+  // Kart: limit − kullanılabilir limit → borç
+  const syncAvail = () => {
+    if (!F.avail.value.trim()) return;
+    const l = calc.parseAmount(F.limit.value), a = calc.parseAmount(F.avail.value);
+    if (l > 0 && a >= 0) { F.amount.value = input(calc.round2(Math.max(0, l - a))); sizeAmount(); }
+  };
+  F.limit.addEventListener('input', syncAvail);
+  F.avail.addEventListener('input', syncAvail);
   F.price.addEventListener('input', syncQty);
   const TILES = [
     ['asset', 'Varlık', 'bank', '#007aff'], ['debt', 'Borç', 'debt-other', '#ff9500'], ['card', 'Kart', 'card', '#5e5ce6'], ['loan', 'Kredi', 'loan', '#ff3b30'],
@@ -788,6 +800,11 @@
     const q = qtyMode() && (F.qty.value.trim() || F.price.value.trim());
     const en = calc.validateEntry(q ? { date: F.date.value, qty: F.qty.value, price: F.price.value } : { date: F.date.value, value: F.amount.value });
     if (!en.ok) return err(en);
+    if (state.kind === 'card' && F.avail.value.trim()) {
+      const l = calc.parseAmount(F.limit.value), a = calc.parseAmount(F.avail.value);
+      if (!(a >= 0)) return err({ errors: ['Kullanılabilir limit geçersiz'] });
+      if (l > 0 && a > l) return err({ errors: ['Kullanılabilir limit, toplam limitten büyük olamaz'] });
+    }
     if (state.kind === 'card') {
       const old = ed && data.cards.find((x) => x.id === ed.id), w = withEntry(old, en.value);
       const v = calc.validateCard({ id: ed && ed.id, name: F.name.value, cur: state.cur, limit: F.limit.value, closeDay: F.closeDay.value.trim(), dueDay: F.dueDay.value.trim(),

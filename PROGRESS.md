@@ -47,6 +47,9 @@
 - [x] 393×852 açık/koyu; tarayıcıda akışlar denendi; 62 test.
 - Sınır: PDF/Excel ekstre okunmuyor (yalnızca CSV).
 
+## v10 — Alacak + kullanılabilir limit (2026-11-29)
+- [x] "Alacak" varlık türü (kişi simgesi). Kartta "Kullanılabilir limit" alanı: borç = limit − kullanılabilir, düzenlemede geri doldurulur, büyükse hata; kartta "Kullanılabilir" satırı. Tarayıcıda denendi (₺2.500 alacak, 50.000/42.300 → 7.700 borç, net −5.200); 63 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
