@@ -295,6 +295,211 @@
     return errors.length ? { ok: false, errors } : { ok: true, errors, value: { date: r.date, value } };
   }
 
+  // ---- Krediler ----
+  // Vergiler faiz üzerinden; varsayılanlar arama özetinden, kullanıcı değiştirebilir (KARARLAR K-18)
+  const LOAN_TYPES = [
+    { id: 'ihtiyac', name: 'İhtiyaç', kkdf: 15, bsmv: 15 }, { id: 'tasit', name: 'Taşıt', kkdf: 15, bsmv: 15 },
+    { id: 'konut', name: 'Konut', kkdf: 0, bsmv: 0 }, { id: 'diger', name: 'Diğer', kkdf: 0, bsmv: 0 },
+  ];
+  /** Aylık efektif oran (vergiler dahil), ondalık. */
+  const effRate = (rate, kkdf, bsmv) => (rate / 100) * (1 + (kkdf + bsmv) / 100);
+  /** Eşit taksit (annüite). */
+  const installment = (P, r, n) => (r > 0 ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n);
+  const addMonths = (date, k) => dueDate({ day: Number(date.slice(8)) }, shiftMonth(monthKey(date), k));
+
+  function validateLoan(raw) {
+    const r = raw || {}, errors = [];
+    const name = String(r.name ?? '').trim().slice(0, 40);
+    if (!name) errors.push('Ad boş olamaz');
+    if (!LOAN_TYPES.some((t) => t.id === r.type)) errors.push('Kredi türü seçilmeli');
+    const principal = parseAmount(r.principal), rate = parseAmount(r.rate), months = Number(r.months);
+    const kkdf = blank(r.kkdf) ? 0 : parseAmount(r.kkdf), bsmv = blank(r.bsmv) ? 0 : parseAmount(r.bsmv);
+    if (!(principal > 0) || principal > 1e12) errors.push('Kredi tutarı sıfırdan büyük olmalı');
+    if (!(rate >= 0) || rate > 20) errors.push('Aylık faiz 0 ile 20 arasında olmalı (ör. 3,49)');
+    if (!Number.isInteger(months) || months < 1 || months > 360) errors.push('Vade 1–360 ay olmalı');
+    if (!(kkdf >= 0 && kkdf <= 100) || !(bsmv >= 0 && bsmv <= 100)) errors.push('Vergi oranları 0–100 olmalı');
+    if (!isDate(r.first)) errors.push('İlk taksit tarihi geçersiz');
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, type: r.type, bank: String(r.bank || '').trim().slice(0, 40),
+      principal: round2(principal), rate, months, kkdf, bsmv, first: r.first } };
+  }
+
+  /** Ödeme planı: [{no, date, payment, interest, tax, principal, remaining}] + toplamlar. */
+  function loanPlan(l) {
+    const rr = l.rate / 100, r = effRate(l.rate, l.kkdf, l.bsmv), pay = round2(installment(l.principal, r, l.months));
+    const rows = [];
+    let rem = l.principal, ti = 0, tt = 0;
+    for (let i = 1; i <= l.months; i++) {
+      const interest = round2(rem * rr), tax = round2(interest * (l.kkdf + l.bsmv) / 100);
+      let principal = round2(pay - interest - tax), payment = pay;
+      if (i === l.months || principal > rem) { principal = round2(rem); payment = round2(principal + interest + tax); }
+      rem = round2(rem - principal); ti += interest; tt += tax;
+      rows.push({ no: i, date: addMonths(l.first, i - 1), payment, interest, tax, principal, remaining: Math.max(0, rem) });
+    }
+    const total = round2(rows.reduce((a, x) => a + x.payment, 0));
+    return { payment: pay, total, interest: round2(ti), tax: round2(tt), cost: round2(total - l.principal), rows };
+  }
+  /** Bugüne göre: ödenen taksit (vadesi gelmiş), kalan anapara, sıradaki taksit, bitiş. */
+  function loanStatus(l, today) {
+    const p = loanPlan(l), done = p.rows.filter((x) => x.date <= today);
+    const last = done[done.length - 1], next = p.rows[done.length] || null;
+    return { paid: done.length, months: l.months, remaining: last ? last.remaining : l.principal, next, end: p.rows[p.rows.length - 1].date, payment: p.payment,
+      paidTotal: round2(done.reduce((a, x) => a + x.payment, 0)), plan: p };
+  }
+  /** Net servet için borç kalemi: çekildiği ay anapara, her taksitte kalan anapara. */
+  function loanAsDebt(l) {
+    const p = loanPlan(l);
+    return { kind: 'debt', type: 'loan', cur: 'TRY', history: [{ date: addMonths(l.first, -1), value: l.principal }, ...p.rows.map((x) => ({ date: x.date, value: x.remaining }))] };
+  }
+
+  // ---- Hedefler ----
+  // type: net (net servet ≥ hedef), item (bir varlık ≥ hedef), debt (toplam borç → 0; base: başlangıç borcu)
+  function validateGoal(raw) {
+    const r = raw || {}, errors = [];
+    const name = String(r.name ?? '').trim().slice(0, 40);
+    if (!name) errors.push('Ad boş olamaz');
+    if (!['net', 'item', 'debt'].includes(r.type)) errors.push('Hedef türü seçilmeli');
+    const target = r.type === 'debt' ? 0 : parseAmount(r.target);
+    if (r.type !== 'debt' && !(target > 0)) errors.push('Hedef tutar sıfırdan büyük olmalı');
+    if (r.type === 'item' && !r.item) errors.push('Bir varlık seçilmeli');
+    if (r.by && !isDate(r.by)) errors.push('Hedef tarihi geçersiz');
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, type: r.type, target: round2(target),
+      item: r.type === 'item' ? String(r.item) : null, base: Number(r.base) > 0 ? round2(Number(r.base)) : 0, by: r.by || null, created: isDate(r.created) ? r.created : null } };
+  }
+  /** İlerleme 0..1, şu anki değer, kalan; tarih varsa ayda gereken artış. now: ilgili güncel değer (₺). */
+  function goalProgress(g, now, today) {
+    const p = g.type === 'debt' ? (g.base > 0 ? 1 - now / g.base : now <= 0 ? 1 : 0) : now / g.target;
+    const left = g.type === 'debt' ? Math.max(0, now) : Math.max(0, g.target - now);
+    let monthly = null;
+    if (g.by && left > 0) {
+      const months = Math.max(1, (Number(g.by.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(g.by.slice(5, 7)) - Number(today.slice(5, 7)));
+      monthly = round2(left / months);
+    }
+    return { progress: Math.max(0, Math.min(1, p)), left: round2(left), monthly, done: left <= 0 };
+  }
+
+  // ---- Harcamalar ----
+  const EXP_CATS = [
+    { id: 'market', name: 'Market', color: '#34c759', kw: ['migros', 'a101', 'bim ', 'bim a', 'şok', 'sok market', 'carrefour', 'file market', 'macro', 'getir', 'walmart', 'costco', 'kroger', 'whole foods', 'trader joe', 'target', 'aldi', 'safeway', 'publix', 'grocery'] },
+    { id: 'food', name: 'Yemek', color: '#ff9500', kw: ['yemeksepeti', 'trendyol yemek', 'restoran', 'restaurant', 'cafe', 'kafe', 'starbucks', 'burger', 'pizza', 'mcdonald', 'kfc', 'doordash', 'uber eats', 'grubhub', 'chipotle', 'dunkin', 'kahve', 'coffee'] },
+    { id: 'transport', name: 'Ulaşım', color: '#5ac8fa', kw: ['shell', 'opet', 'bp ', 'petrol ofisi', 'total', 'aytemiz', 'akaryakıt', 'uber', 'lyft', 'bitaksi', 'istanbulkart', 'otopark', 'parking', 'chevron', 'exxon', 'gas', 'fuel', 'hgs', 'ogs'] },
+    { id: 'bills', name: 'Fatura', color: '#ffcc00', kw: ['turkcell', 'vodafone', 'türk telekom', 'turk telekom', 'superonline', 'enerjisa', 'elektrik', 'doğalgaz', 'igdaş', 'iski', 'su idaresi', 'at&t', 'verizon', 't-mobile', 'comcast', 'xfinity', 'electric', 'utility'] },
+    { id: 'subs', name: 'Abonelik', color: '#af52de', kw: ['netflix', 'spotify', 'youtube', 'apple.com', 'icloud', 'disney', 'amazon prime', 'blutv', 'exxen', 'hbo', 'chatgpt', 'openai', 'claude', 'anthropic', 'google storage'] },
+    { id: 'shopping', name: 'Alışveriş', color: '#ff2d55', kw: ['trendyol', 'hepsiburada', 'amazon', 'n11', 'zara', 'h&m', 'lcw', 'koton', 'mavi', 'boyner', 'ikea', 'teknosa', 'mediamarkt', 'best buy', 'ebay', 'etsy'] },
+    { id: 'health', name: 'Sağlık', color: '#ff3b30', kw: ['eczane', 'pharmacy', 'hastane', 'hospital', 'cvs', 'walgreens', 'klinik', 'clinic', 'diş', 'dental'] },
+    { id: 'fun', name: 'Eğlence', color: '#5856d6', kw: ['sinema', 'cinema', 'biletix', 'passo', 'steam', 'playstation', 'xbox', 'ticketmaster', 'amc', 'bar ', 'pub'] },
+    { id: 'travel', name: 'Seyahat', color: '#30b0c7', kw: ['thy', 'turkish airlines', 'pegasus', 'ajet', 'airbnb', 'booking', 'hotel', 'otel', 'delta', 'united', 'american air', 'southwest', 'expedia'] },
+    { id: 'other', name: 'Diğer', color: '#8e8e93', kw: [] },
+  ];
+  const lcTr = (x) => String(x).toLocaleLowerCase('tr');
+  /** Açıklamadan kategori tahmini; bulamazsa 'other'. */
+  function guessCat(desc) {
+    // Türkçe küçültmede I → ı olur (MIGROS → mıgros); anahtarlarla eşleşsin diye ı → i
+    const d = ' ' + lcTr(desc).replace(/ı/g, 'i') + ' ';
+    for (const c of EXP_CATS) if (c.kw.some((k) => d.includes(k))) return c.id;
+    return 'other';
+  }
+  function validateExpense(raw) {
+    const r = raw || {}, errors = [];
+    const amount = parseAmount(r.amount);
+    if (!(amount > 0) || amount > 1e10) errors.push('Tutar sıfırdan büyük olmalı');
+    if (!isDate(r.date)) errors.push('Tarih geçersiz');
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), date: r.date, amount: round2(amount), cur: r.cur === 'USD' ? 'USD' : 'TRY',
+      cat: EXP_CATS.some((c) => c.id === r.cat) ? r.cat : 'other', note: String(r.note || '').trim().slice(0, 80), src: r.src === 'import' ? 'import' : 'manual' } };
+  }
+  const expKey = (e) => `${e.date}|${e.cur}|${e.amount}|${lcTr(e.note)}`;
+  /** Ayın harcamaları (₺'ye çevrilmiş) kategoriye göre, büyükten küçüğe. */
+  function monthExpenses(list, month, rate) {
+    const m = new Map(); let total = 0;
+    for (const e of list) if (e.date.slice(0, 7) === month) { const v = toTry(e.amount, e.cur, rate); total += v; m.set(e.cat, (m.get(e.cat) || 0) + v); }
+    return { total: round2(total), cats: [...m].map(([cat, v]) => ({ cat, total: round2(v), share: total ? v / total : 0 })).sort((a, b) => b.total - a.total) };
+  }
+
+  /** "1,234.56" (ABD) ve "1.234,56" (TR), "(12.50)", "$12", "-12" → sayı (işaretli); olmazsa NaN. */
+  function parseMoneyFlex(v) {
+    let s = String(v ?? '').trim();
+    const neg = /^\(.*\)$/.test(s) || /^-|-$/.test(s.replace(/[^\d,.\-()]/g, ''));
+    s = s.replace(/[^\d.,]/g, '');
+    if (!s) return NaN;
+    const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+    if (lc > -1 && ld > -1) s = lc > ld ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (lc > -1) s = /^\d{1,3}(,\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+    else if (ld > -1 && /^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = Number(s);
+    return Number.isFinite(n) ? (neg ? -n : n) : NaN;
+  }
+  /** Tarih: YYYY-AA-GG, GG.AA.YYYY, AA/GG/YYYY (us) veya GG/AA/YYYY. */
+  function parseDateFlex(v, us) {
+    const s = String(v ?? '').trim();
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    let y, mo, d;
+    if (m) [, y, mo, d] = m;
+    else if ((m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/))) {
+      [, d, mo, y] = m;
+      if (s.includes('/') && us) [d, mo] = [mo, d];
+      if (y.length === 2) y = '20' + y;
+    } else return null;
+    const out = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return isDate(out) ? out : null;
+  }
+  /** Basit CSV satır ayırıcı (tırnak destekli). */
+  function csvRows(text, sep) {
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === sep) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter((r) => r.some((c) => c.trim()));
+  }
+  const H_DATE = /^(transaction date|trans\.? date|date|posted date|post date|işlem tarihi|tarih)$/i;
+  const H_DESC = /^(description|merchant|payee|name|açıklama|aciklama|işlem açıklaması|işlem|islem|detay)$/i;
+  const H_AMT = /^(amount|tutar|işlem tutarı|tutar \(tl\)|tutar\(tl\)|debit|harcama)$/i;
+  const SKIP = /(payment|autopay|ödeme|odeme|iade|refund|return|credit adj|faiz|interest charge|thank you)/i;
+  /**
+   * Kart ekstresi CSV'sinden harcamalar. Başlıktan tarih/açıklama/tutar sütunlarını bulur;
+   * harcama işaretini çoğunluktan çıkarır, ödeme/iade satırlarını atlar. cur: 'USD' | 'TRY'.
+   */
+  function parseStatement(text, cur) {
+    text = String(text).replace(/^﻿/, '');
+    const first = text.split(/\r?\n/).find((l) => l.trim()) || '';
+    const sep = [';', '\t', ','].map((c) => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+    const rows = csvRows(text, sep);
+    const hi = rows.findIndex((r) => r.some((c) => H_DATE.test(c.trim())) && r.some((c) => H_AMT.test(c.trim())));
+    if (hi < 0) throw new Error('Başlık satırı bulunamadı (Tarih, Açıklama, Tutar sütunları gerekli)');
+    const head = rows[hi].map((c) => c.trim());
+    const iD = head.findIndex((c) => H_DATE.test(c)), iA = head.findIndex((c) => H_AMT.test(c)), iN = head.findIndex((c) => H_DESC.test(c));
+    const us = cur === 'USD', raw = [];
+    for (const r of rows.slice(hi + 1)) {
+      const date = parseDateFlex(r[iD], us), amt = parseMoneyFlex(r[iA]), desc = iN >= 0 ? (r[iN] || '').trim() : '';
+      if (date && Number.isFinite(amt) && amt !== 0) raw.push({ date, amt, desc });
+    }
+    if (!raw.length) throw new Error('Dosyada harcama satırı bulunamadı');
+    const pos = raw.filter((x) => x.amt > 0).length, sign = pos >= raw.length - pos ? 1 : -1;
+    const out = [], skipped = { payments: 0 };
+    for (const x of raw) {
+      if (Math.sign(x.amt) !== sign || SKIP.test(x.desc)) { skipped.payments++; continue; }
+      out.push({ date: x.date, amount: round2(Math.abs(x.amt)), cur: us ? 'USD' : 'TRY', cat: guessCat(x.desc), note: x.desc.slice(0, 80), src: 'import' });
+    }
+    return { expenses: out, skipped: skipped.payments };
+  }
+  /** Yinelenenleri atarak ekler: {list, added, dup}. */
+  function mergeExpenses(list, incoming) {
+    const keys = new Set(list.map(expKey)); let added = 0, dup = 0; const out = [...list];
+    for (const e of incoming) {
+      const v = validateExpense(e); if (!v.ok) continue;
+      const k = expKey(v.value); if (keys.has(k)) { dup++; continue; }
+      keys.add(k); out.push(v.value); added++;
+    }
+    return { list: out, added, dup };
+  }
+
   // ---- Takvim (.ics) ----
   const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => '\\' + m).replace(/\r?\n/g, ' ');
   const ymd = (d) => d.replace(/-/g, '');
@@ -355,7 +560,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

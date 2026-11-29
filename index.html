@@ -38,6 +38,8 @@
   <div class="rate"><span id="rate-txt"></span><button type="button" class="link" data-rate>Kuru güncelle</button></div>
   <div class="ticker" id="ticker"></div>
   <div id="notices"></div>
+  <div id="month-sum"></div>
+  <div id="goals"></div>
   <h2 class="gh">Varlık dağılımı</h2>
   <div class="group pad">
     <canvas id="pie" class="pie" role="img" aria-label="Türe göre varlık dağılımı"></canvas>
@@ -61,8 +63,12 @@
 <!-- KARTLAR -->
 <section class="tab" id="tab-cards" data-tab="cards" hidden>
   <header class="large"><h1>Kartlar</h1></header>
-  <div class="group"><button class="cell" data-go="pays"><span>Sabit ödemeler</span><span class="val" id="pays-link"></span><span class="chev-r" aria-hidden="true">›</span></button></div>
+  <div class="group">
+    <button class="cell" data-go="pays"><span>Harcamalar ve sabit ödemeler</span><span class="val" id="pays-link"></span><span class="chev-r" aria-hidden="true">›</span></button>
+    <button class="cell" id="open-calc"><span>Kredi hesapla ve karşılaştır</span><span class="chev-r" aria-hidden="true">›</span></button>
+  </div>
   <div id="cards"></div>
+  <div id="loans"></div>
   <h2 class="gh">Kredi puanı</h2>
   <div class="group pad">
     <div class="score-top"><p class="big" id="score"></p><span class="delta" id="score-delta"></span></div>
@@ -77,7 +83,23 @@
 
 <!-- SABİT ÖDEMELER -->
 <section class="tab" id="tab-pays" data-tab="pays" hidden>
-  <header class="large"><h1>Sabit ödemeler</h1><button class="txt" data-go="cards">‹ Kartlar</button></header>
+  <header class="large"><h1>Harcamalar</h1><button class="txt" data-go="cards">‹ Kartlar</button></header>
+  <div class="month" id="exp-month"></div>
+  <div class="group pad exp-top">
+    <span class="cap" id="exp-cap"></span>
+    <p class="big amtx" id="exp-total"></p>
+    <p class="delta" id="exp-delta"></p>
+    <canvas id="exp-pie" class="pie" role="img" aria-label="Kategoriye göre harcama"></canvas>
+    <ul class="legend" id="exp-legend"></ul>
+  </div>
+  <div class="group imp">
+    <div class="cell"><span>Ekstre para birimi</span><div class="seg mini" id="imp-cur"><button type="button" data-v="USD">$</button><button type="button" data-v="TRY">₺</button></div></div>
+    <button class="cell link center" id="imp-btn">Ekstre yükle (CSV)</button>
+    <input type="file" id="imp-file" accept=".csv,.txt,text/csv,text/plain" hidden>
+  </div>
+  <p class="foot">Bankanın sitesinden veya uygulamasından harcamaları CSV olarak indirip seçin (Chase, Discover, Amex gibi bankalar verir). Harcamalar otomatik kategorilenir; aynı dosyayı tekrar yüklerseniz çift sayılmaz. Ödeme ve iade satırları atlanır. Tek harcama için ＋ → Harcama.</p>
+  <div id="exps"></div>
+  <h2 class="gh big-gh">Sabit ödemeler</h2>
   <div class="hero">
     <p class="cap">Aylık toplam</p>
     <p class="big" id="p-total"></p>
@@ -90,6 +112,12 @@
   <div class="group cal"><button class="cell link center" data-ics>Ödemeleri takvime aktar</button></div>
   <div id="pays"></div>
   <p class="foot">Ödediğinizde anahtarı açın; işaret her ay yeniden başlar.</p>
+</section>
+
+<!-- KREDİ (hesaplama ve takip) -->
+<section class="tab" id="tab-loan" data-tab="loan" hidden>
+  <header class="large"><h1 id="loan-title">Kredi hesapla</h1><button class="txt" data-go="cards">‹ Kartlar</button></header>
+  <div id="loan-body"></div>
 </section>
 
 <!-- PİYASA -->
@@ -168,7 +196,7 @@
     </div>
     <div class="chips" id="s-types" role="radiogroup" aria-label="Tür"></div>
     <div class="group">
-      <label class="cell"><span>Ad</span><input name="name" maxlength="40" placeholder="Örn. Vadesiz hesap" autocomplete="off"></label>
+      <label class="cell" data-for="named"><span>Ad</span><input name="name" maxlength="40" placeholder="Örn. Vadesiz hesap" autocomplete="off"></label>
       <label class="cell" data-for="qty"><span>Miktar</span><input name="qty" inputmode="decimal" placeholder="İsteğe bağlı (ör. 10)" autocomplete="off"></label>
       <label class="cell" data-for="qty"><span>Birim fiyat (₺)</span><input name="price" inputmode="decimal" placeholder="İsteğe bağlı" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Limit</span><input name="limit" inputmode="decimal" placeholder="Örn. 5.000" autocomplete="off"></label>
@@ -176,6 +204,8 @@
       <label class="cell" data-for="card"><span>Son ödeme günü</span><input name="dueDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>
       <label class="cell" data-for="item"><span>Tarih</span><input name="date" type="date" required></label>
+      <label class="cell" data-for="goalitem"><span>Varlık</span><select name="gitem"></select></label>
+      <label class="cell" data-for="goal"><span>Hedef tarihi</span><input name="by" type="date"></label>
       <label class="cell" data-for="pay"><span>Ayın günü</span><input name="day" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell"><span>Not</span><input name="note" maxlength="200" placeholder="İsteğe bağlı" autocomplete="off"></label>
     </div>
@@ -186,6 +216,12 @@
     <div class="group" id="s-del-wrap" hidden><button type="button" class="cell danger center" id="s-del">Sil</button></div>
   </div>
 </form>
+
+<!-- ＋ SEÇİM -->
+<div class="sheet small chooser" id="chooser" role="dialog" aria-modal="true" aria-labelledby="ch-title" hidden>
+  <div class="bar"><span></span><h2 id="ch-title">Ne eklemek istersin?</h2><button type="button" class="txt strong" data-close>Kapat</button></div>
+  <div class="body"><div class="tiles" id="tiles"></div></div>
+</div>
 
 <!-- İLK AÇILIŞ -->
 <div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="w-title" hidden>

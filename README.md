@@ -25,6 +25,11 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **＋ paneli:** Varlık · Borç · Kart · Sabit seçimi, ₺/$ seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
 - **Piyasa:** dolar, euro, gram altın, çeyrek altın ve BIST 100; "Fiyatları güncelle" ile anlık (satış fiyatı, günlük % değişim). Güncelleme dolar kurunu da yeniler.
 - **Sabit** (Kartlar sekmesinin üstünden): aylık toplam, bu ay ödenen/kalan, sıradaki ödeme, ayın gününe göre liste, "bu ay ödendi" anahtarı (her ay sıfırlanır). 31 gibi günler kısa aylarda ayın son gününe kayar.
+- **Krediler:** Kredi hesaplama (tutar, vade, aylık faiz, KKDF/BSMV) ve 3 banka teklifini karşılaştırma; ay ay ödeme planı; "Bu krediyi çektim" ile takip: ödenen taksit, kalan anapara, bitiş tarihi, net servete otomatik yansır.
+- **Hedefler:** net servet, bir varlık ya da borçsuz kalma hedefi; ilerleme ve tarih varsa ayda gereken tutar.
+- **Aylık özet:** net servet değişimi, en çok artan varlık, harcama (geçen ayla), kart oranları, bu ayki taksitler.
+- **Harcamalar:** elle ekleme ve kart ekstresi CSV aktarma (sütunları tanır, otomatik kategori, ödeme/iade atlanır, tekrar yükleme çift saymaz); aylık toplam ve kategori halkası.
+- **＋:** Varlık, Borç, Kart, Kredi, Harcama, Sabit ödeme, Hedef seçim ekranı.
 - **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
 - **Gizlilik düğmesi:** Özet'teki göz simgesi tutarları bulanıklaştırır.
 - **İlk açılış ekranı**, Varlıklar'da dağılım özeti, son 12 ay grafiğinde dokunarak ay seçme.
@@ -49,7 +54,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 51 test, bağımlılık yok (Node 18+)
+node --test tests/        # 62 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

@@ -338,3 +338,62 @@ svg.si { width: 20px; height: 20px; stroke-width: 1.9; }
 .chips button[aria-checked="true"] .cico { color: #fff !important; }
 .cname { display: flex; align-items: center; gap: 8px; }
 .cname svg.si { width: 20px; height: 20px; opacity: .9; flex: none; }
+
+/* v9: ＋ seçim, aylık özet, hedefler, krediler, harcamalar */
+.chooser .bar { grid-template-columns: 1fr auto 1fr; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 8px 16px 12px; }
+.tile { display: grid; justify-items: center; gap: 8px; font-size: 13px; font-weight: 500; padding: 6px 0; border-radius: 14px; }
+.tile .mico { width: 56px; height: 56px; border-radius: 18px; box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .5); }
+.tile .mico svg.si { width: 26px; height: 26px; }
+.tile:active { transform: scale(.94); }
+.mico.sm { min-width: 30px; width: 30px; height: 30px; border-radius: 9px; padding: 0; }
+.mico.sm svg.si { width: 17px; height: 17px; }
+.ms .tx-main { flex: 1; font-size: 15px; }
+.ms .tx-main small { display: block; font-size: 12px; color: var(--label2); }
+.ms b { font-variant-numeric: tabular-nums; font-size: 15px; }
+.ms b.pos { color: var(--pos); } .ms b.neg { color: var(--neg); }
+.cell.ms, .cell.goal, .cell.loanrow { --inset: 58px; }
+.goal { display: block; padding: 14px 16px; }
+.goal .gtop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.goal .gp { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.goal .gp.pos { color: var(--pos); }
+.goal small { display: block; color: var(--label2); font-size: 13px; }
+.meter.big-m { height: 10px; border-radius: 5px; margin: 10px 0 6px; }
+.meter.big-m i { border-radius: 5px; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.gadd { margin-top: 10px; }
+.loanrow .tx-main small { display: block; }
+.loanrow .meter { margin: 6px 0 0; height: 5px; }
+.loan-card { margin-top: 0; }
+.plan { font-size: 13px; font-variant-numeric: tabular-nums; }
+.prow { display: grid; grid-template-columns: 26px 1.2fr 1fr 1fr 1.1fr; gap: 6px; padding: 9px 14px; border-top: .5px solid var(--sep); text-align: right; }
+.prow span:first-child, .prow span:nth-child(2) { text-align: left; }
+.prow.head { border-top: 0; color: var(--label2); font-size: 12px; text-transform: uppercase; letter-spacing: .02em; }
+.prow.done { color: var(--label2); }
+.prow.done span:first-child::after { content: " ✓"; color: var(--pos); }
+.more { display: block; margin: 8px auto 0; color: var(--accent); font-size: 15px; min-height: 40px; }
+.ltypes { padding: 14px 16px 6px; }
+.offer { gap: 8px; }
+.offer input { flex: 1; min-width: 0; border: 0; background: none; font-size: 17px; color: var(--label); padding: 0; }
+.offer .obank { flex: 1.4; }
+.offer .orate { text-align: right; flex: .9; }
+.offer input:focus { outline: 0; }
+.ofx { color: var(--label2); }
+.res { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; margin: 18px 16px 0; }
+.rcard { display: grid; gap: 2px; padding: 12px; border-radius: 16px; background: var(--card); text-align: left; border: 2px solid transparent; }
+.rcard.on { border-color: var(--accent); }
+.rcard .rb { font-size: 13px; color: var(--label2); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rcard em { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--green); border-radius: 6px; padding: 1px 6px; }
+.rcard b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.rcard b small { font-size: 12px; font-weight: 400; color: var(--label2); }
+.rcard > small { font-size: 12px; color: var(--label2); font-variant-numeric: tabular-nums; }
+.strong-l { font-weight: 600; }
+#exp-month { justify-content: center; padding: 0 0 6px; }
+.exp-top { border-radius: 18px; }
+.exp-top .big { margin: 2px 0 2px; font-size: 34px; }
+.exp-top .delta { margin: 0 0 8px; font-size: 14px; }
+.exp-top .delta.pos { color: var(--pos); } .exp-top .delta.neg { color: var(--neg); }
+.imp { margin-top: 14px; }
+.seg.mini { width: 96px; flex: none; margin-left: auto; }
+.big-gh { margin-top: 30px; }
+header.large .txt { white-space: nowrap; flex: none; }
+#tab-loan header h1 { font-size: 26px; line-height: 1.15; }

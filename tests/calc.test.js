@@ -296,3 +296,113 @@ test('buildICS uzun satırları 75 bayta katlar', () => {
   assert.ok(ics.includes('\r\n Ç'));
   assert.ok(ics.replace(/\r\n /g, '').includes('SUMMARY:' + 'Ç'.repeat(60)));
 });
+
+// ---- v9: kredi, hedef, harcama ----
+const loan = (o) => c.validateLoan({ name: 'Kredi', type: 'tasit', principal: 100000, rate: 3, months: 12, kkdf: 15, bsmv: 15, first: '2026-01-15', ...o });
+
+test('validateLoan', () => {
+  assert.ok(loan({}).ok);
+  assert.equal(loan({ principal: '100.000' }).value.principal, 100000);
+  assert.equal(c.validateLoan({ name: '', type: 'x', principal: 0, rate: 30, months: 0, kkdf: -1, first: 'x' }).errors.length, 7);
+  assert.equal(loan({ months: 2.5 }).ok, false);
+  assert.equal(loan({ kkdf: '', bsmv: '' }).value.kkdf, 0);
+});
+
+test('loanPlan: annüite, vergiler faize eklenir, son taksitte kalan 0', () => {
+  const p = c.loanPlan(loan({}).value);
+  assert.equal(p.payment, c.round2(c.installment(100000, 0.039, 12)));
+  assert.equal(p.rows.length, 12);
+  assert.deepEqual([p.rows[0].interest, p.rows[0].tax, p.rows[0].date], [3000, 900, '2026-01-15']);
+  assert.equal(p.rows[11].remaining, 0);
+  assert.equal(p.rows[11].date, '2026-12-15');
+  assert.ok(Math.abs(p.rows.reduce((a, x) => a + x.principal, 0) - 100000) < 0.05);
+  assert.ok(Math.abs(p.total - (100000 + p.interest + p.tax)) < 0.05);
+  const z = c.loanPlan(loan({ rate: 0 }).value);
+  assert.equal(z.payment, c.round2(100000 / 12));
+  assert.equal(z.cost, 0);
+});
+
+test('loanPlan konut: vergisiz; ay sonu taksit günü kısa ayda kayar', () => {
+  const p = c.loanPlan(loan({ type: 'konut', kkdf: 0, bsmv: 0, first: '2026-01-31', months: 3 }).value);
+  assert.equal(p.tax, 0);
+  assert.deepEqual(p.rows.map((x) => x.date), ['2026-01-31', '2026-02-28', '2026-03-31']);
+});
+
+test('loanStatus ve loanAsDebt', () => {
+  const l = loan({}).value, st = c.loanStatus(l, '2026-04-20');
+  assert.equal(st.paid, 4);
+  assert.equal(st.next.no, 5);
+  assert.equal(st.remaining, st.plan.rows[3].remaining);
+  assert.equal(c.loanStatus(l, '2025-12-01').remaining, 100000);
+  assert.equal(c.loanStatus(l, '2027-06-01').remaining, 0);
+  const d = c.loanAsDebt(l);
+  assert.equal(c.valueAt(d, '2025-12-20'), 100000);
+  assert.equal(c.valueAt(d, '2025-12-01'), 0);
+  assert.equal(c.netWorthAt([d], '2026-04-20', 50).debts, st.remaining);
+});
+
+test('hedefler: doğrulama ve ilerleme', () => {
+  const g = c.validateGoal({ name: 'Milyoner', type: 'net', target: '1.000.000', by: '2027-11-29' }).value;
+  const p = c.goalProgress(g, 400000, '2026-11-29');
+  assert.deepEqual([p.progress, p.left, p.monthly, p.done], [0.4, 600000, 50000, false]);
+  assert.equal(c.goalProgress(g, 1200000, '2026-11-29').done, true);
+  const d = c.validateGoal({ name: 'Borçsuz', type: 'debt', base: 200000 }).value;
+  assert.equal(c.goalProgress(d, 50000, '2026-11-29').progress, 0.75);
+  assert.equal(c.validateGoal({ name: 'x', type: 'item', target: 5 }).ok, false);
+  assert.equal(c.validateGoal({ name: '', type: 'zz', target: 0 }).errors.length, 3);
+});
+
+test('harcamalar: guessCat, doğrulama, aylık toplam', () => {
+  assert.equal(c.guessCat('MIGROS SANAL MARKET'), 'market');
+  assert.equal(c.guessCat('SHELL OIL 123'), 'transport');
+  assert.equal(c.guessCat('NETFLIX.COM'), 'subs');
+  assert.equal(c.guessCat('Bilinmeyen yer'), 'other');
+  assert.equal(c.guessCat('IGDAŞ FATURA'), 'bills');
+  const e = c.validateExpense({ amount: '45,90', date: '2026-11-03', cat: 'zzz' }).value;
+  assert.deepEqual([e.amount, e.cat, e.cur, e.src], [45.9, 'other', 'TRY', 'manual']);
+  const list = [e, c.validateExpense({ amount: 10, cur: 'USD', date: '2026-11-04', cat: 'food' }).value, c.validateExpense({ amount: 99, date: '2026-10-01', cat: 'food' }).value];
+  const m = c.monthExpenses(list, '2026-11', 50);
+  assert.equal(m.total, 545.9);
+  assert.deepEqual(m.cats.map((x) => x.cat), ['food', 'other']);
+});
+
+test('parseMoneyFlex ve parseDateFlex', () => {
+  assert.equal(c.parseMoneyFlex('1,234.56'), 1234.56);
+  assert.equal(c.parseMoneyFlex('1.234,56 TL'), 1234.56);
+  assert.equal(c.parseMoneyFlex('-$12.50'), -12.5);
+  assert.equal(c.parseMoneyFlex('(12.50)'), -12.5);
+  assert.equal(c.parseMoneyFlex('1,234'), 1234);
+  assert.equal(c.parseMoneyFlex('12,5'), 12.5);
+  assert.ok(Number.isNaN(c.parseMoneyFlex('abc')));
+  assert.equal(c.parseDateFlex('11/03/2026', true), '2026-11-03');
+  assert.equal(c.parseDateFlex('03/11/2026', false), '2026-11-03');
+  assert.equal(c.parseDateFlex('03.11.2026'), '2026-11-03');
+  assert.equal(c.parseDateFlex('2026-11-03'), '2026-11-03');
+  assert.equal(c.parseDateFlex('31/02/2026'), null);
+});
+
+test('parseStatement: Chase tarzı (harcama eksi), ödeme atlanır', () => {
+  const csv = 'Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n' +
+    '11/03/2026,11/04/2026,WHOLE FOODS #123,Groceries,Sale,-54.20,\n' +
+    '11/05/2026,11/06/2026,"STARBUCKS, NYC",Food,Sale,-6.75,\n' +
+    '11/10/2026,11/10/2026,Payment Thank You-Mobile,,Payment,500.00,\n';
+  const r = c.parseStatement(csv, 'USD');
+  assert.equal(r.expenses.length, 2);
+  assert.equal(r.skipped, 1);
+  assert.deepEqual(r.expenses[0], { date: '2026-11-03', amount: 54.2, cur: 'USD', cat: 'market', note: 'WHOLE FOODS #123', src: 'import' });
+  assert.equal(r.expenses[1].cat, 'food');
+});
+
+test('parseStatement: TR noktalı virgüllü, harcama artı, BOM', () => {
+  const csv = '﻿Kart Ekstresi\nTarih;Açıklama;Tutar\n03.11.2026;MİGROS ATAŞEHİR;1.250,40\n05.11.2026;OPET ;850,00\n07.11.2026;ÖDEME - TEŞEKKÜRLER;-2.000,00\n';
+  const r = c.parseStatement(csv, 'TRY');
+  assert.deepEqual(r.expenses.map((x) => [x.date, x.amount, x.cat]), [['2026-11-03', 1250.4, 'market'], ['2026-11-05', 850, 'transport']]);
+  assert.throws(() => c.parseStatement('a,b\n1,2', 'TRY'), /Başlık/);
+});
+
+test('mergeExpenses yinelenenleri atar', () => {
+  const r1 = c.mergeExpenses([], [{ date: '2026-11-03', amount: 5, cat: 'food', note: 'A' }, { date: '2026-11-03', amount: 5, cat: 'food', note: 'a' }]);
+  assert.deepEqual([r1.added, r1.dup], [1, 1]);
+  const r2 = c.mergeExpenses(r1.list, [{ date: '2026-11-03', amount: 5, note: 'A' }, { date: '2026-11-04', amount: 5, note: 'A' }]);
+  assert.deepEqual([r2.added, r2.dup, r2.list.length], [1, 1, 2]);
+});

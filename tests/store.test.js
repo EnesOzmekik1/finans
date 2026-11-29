@@ -54,7 +54,7 @@ test('sanitize geçersiz kayıtları, tekrar id ve kötü ayarı eler', () => {
 test('yedek: toBackup → parseBackup gidiş dönüşü', () => {
   const d = S.defaults(); d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
   const r = S.parseBackup(S.toBackup(d, '2025-03-01'));
-  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], dropped: 0 });
+  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], dropped: 0 });
 });
 
 test('parseBackup yanlış dosyayı reddeder, bozuk kayıtları sayar', () => {
@@ -107,4 +107,14 @@ test('hide ve onboarded yalnızca true kabul eder', () => {
   const d = S.sanitize({ settings: { hide: 'evet', onboarded: 1 } });
   assert.deepEqual([d.settings.hide, d.settings.onboarded], [false, false]);
   assert.equal(S.sanitize({ settings: { hide: true } }).settings.hide, true);
+});
+
+test('kredi, hedef, harcama gidiş dönüşü ve temizlik', () => {
+  const LN = { id: 'l1', name: 'Taşıt', type: 'tasit', bank: 'X Bank', principal: 100000, rate: 3, months: 12, kkdf: 15, bsmv: 15, first: '2026-01-15' };
+  const GL = { id: 'g1', name: 'Milyon', type: 'net', target: 1000000, item: null, base: 0, by: null, created: '2026-11-29' };
+  const EX = { id: 'e1', date: '2026-11-03', amount: 54.2, cur: 'USD', cat: 'market', note: 'WF', src: 'import' };
+  const d = S.sanitize({ loans: [LN, { ...LN, id: 'l2', months: 0 }], goals: [GL, { id: 'g2' }], expenses: [EX, { id: 'e2', amount: -1 }] });
+  assert.deepEqual([d.loans, d.goals, d.expenses], [[LN], [GL], [EX]]);
+  const r = S.parseBackup(S.toBackup(d, '2026-11-29'));
+  assert.deepEqual([r.loans, r.goals, r.expenses, r.dropped], [[LN], [GL], [EX], 0]);
 });

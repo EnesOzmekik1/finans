@@ -39,6 +39,14 @@
 - [x] Tür simgeleri (24×24 çizgi SVG): nakit, banka, altın, döviz, hisse, kripto, ev, araba, diğer, kredi, kart, borç; piyasada altın/çeyrek/BIST, kart adlarında kart simgesi, ekleme panelinde tür çiplerinde.
 - [x] Düzeltilen: SVG daire tanımında ilk rakam kesiliyordu (döviz/nakit simgesi bozuktu). 393×852 açık/koyu doğrulandı; 51 test.
 
+## v9 — Kredi, hedef, aylık özet, harcamalar (2026-11-29)
+- [x] Kredi: annüite ödeme planı (vergiler faize eklenir; KKDF/BSMV varsayılanı arama özetinden, değiştirilebilir), 3 teklif karşılaştırma, takip (vadesi gelen taksit ödenmiş sayılır), net servete ve takvime yansır.
+- [x] Hedefler (net / varlık / borçsuz), aylık özet kartı, ＋ seçim ekranı.
+- [x] Harcamalar sayfası (Sabit ödemeler altına): elle ekleme, CSV ekstre (Chase tarzı ve TR noktalı virgüllü denendi), yinelenen engeli, ay seçimi.
+- [x] Düzeltilen: Türkçe küçültmede MIGROS → mıgros eşleşmiyordu (ı→i); hedef testinde yanlış beklenti; kredi sayfası başlığı taşıyordu.
+- [x] 393×852 açık/koyu; tarayıcıda akışlar denendi; 62 test.
+- Sınır: PDF/Excel ekstre okunmuyor (yalnızca CSV).
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
