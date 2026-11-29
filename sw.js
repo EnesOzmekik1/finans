@@ -1,6 +1,6 @@
 /* Service worker: uygulama dosyalarını önbelleğe alır, internetsiz açılmayı sağlar.
    Güncelleme yayınlarken VERSION'ı artırın; eski önbellek silinir. */
-const VERSION = 'v15';
+const VERSION = 'v16';
 const CACHE = 'finans-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',

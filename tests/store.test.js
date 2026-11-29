@@ -30,7 +30,7 @@ test('kaydet → yükle gidiş dönüşü', () => {
   const st = S.createStore(fake());
   const d = S.defaults();
   d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
-  d.settings = { theme: 'dark', lastBackup: '2025-03-02', rate: 50.79, rateDate: '2025-03-02', rateSrc: 'api', hide: true, onboarded: true };
+  d.settings = { theme: 'dark', lastBackup: '2025-03-02', rate: 50.79, rateDate: '2025-03-02', rateSrc: 'api', hide: true, onboarded: true, usd: true };
   assert.equal(st.save(d), true);
   assert.deepEqual(st.load(), d);
 });
@@ -146,4 +146,10 @@ test('yedek tercihleri taşır (limitler, plan, kur)', () => {
   Object.assign(d.settings, { rate: 50.78, rateDate: '2026-11-30', rateSrc: 'api' });
   const r = S.parseBackup(S.toBackup(d, '2026-11-30'));
   assert.deepEqual(r.prefs, { limits: { food: 3000 }, payoff: { USD: { budget: 500, method: 'avalanche' } }, rate: 50.78, rateDate: '2026-11-30', rateSrc: 'api' });
+});
+
+test('kilit ayarı yalnızca geçerli biçimde kabul edilir', () => {
+  const ok = { salt: 'a'.repeat(32), hash: 'b'.repeat(64) };
+  assert.deepEqual(S.sanitize({ settings: { lock: ok } }).settings.lock, ok);
+  assert.equal(S.sanitize({ settings: { lock: { salt: 'x', hash: '1234' } } }).settings.lock, undefined);
 });

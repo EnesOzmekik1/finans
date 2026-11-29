@@ -536,3 +536,14 @@ test('piyasaya bağlı varlık yeniden değerlenir', () => {
   assert.equal(r.items[2], m);
   assert.deepEqual(c.revalue(r.items, [{ id: 'GRA', price: 5964.82 }], '2026-11-30').changed, []);
 });
+
+test('şifre özeti: tuzlu, kararlı, farklı şifrede farklı', async () => {
+  const salt = c.newSalt();
+  assert.match(salt, /^[0-9a-f]{32}$/);
+  const a = await c.hashPin('1234', salt), b = await c.hashPin('1234', salt), d = await c.hashPin('1235', salt);
+  assert.match(a, /^[0-9a-f]{64}$/);
+  assert.equal(a, b);
+  assert.notEqual(a, d);
+  assert.notEqual(a, await c.hashPin('1234', c.newSalt()));
+  assert.ok(c.validPin('0007') && !c.validPin('123') && !c.validPin('12a4'));
+});

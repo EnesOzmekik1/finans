@@ -27,7 +27,7 @@
     <button class="txt strong gear" data-go="settings">Ayarlar</button></header>
   <div class="hero-card" id="hero">
     <button type="button" class="eye" id="eye" aria-label="Tutarları gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
-    <p class="cap">Net servet</p>
+    <p class="cap" id="net-cap">Net servet</p>
     <p class="big" id="net"></p>
     <p class="delta" id="delta"></p>
     <div class="pair">
@@ -153,6 +153,12 @@
     <button class="cell link" data-rate>Kuru internetten güncelle</button>
   </div>
   <p class="foot" id="rate-info"></p>
+  <h2 class="gh">Güvenlik</h2>
+  <div class="group">
+    <button class="cell link" id="lock-set">Şifre kilidini aç</button>
+    <button class="cell danger" id="lock-off" hidden>Şifre kilidini kapat</button>
+  </div>
+  <p class="foot">4 haneli şifre; uygulama açılınca ve 1 dakikadan uzun arka planda kalınca sorulur. Telefonunuzu kullanan biri tutarlarınızı göremesin diye; verileri şifrelemez. Şifreyi unutursanız tek yol tüm veriyi silmektir, bu yüzden yedek alın.</p>
   <h2 class="gh">Hatırlatıcılar</h2>
   <div class="group"><button class="cell link" data-ics>Ödemeleri takvime aktar</button></div>
   <p class="foot">Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri, her ay tekrarlayan etkinlikler olarak iPhone Takvimi'ne eklenir. Takvim bir gün önce ve o sabah 09:00'da bildirim gönderir. Ödemeleri değiştirince yeniden aktarın; önce Takvim'deki "Finans ödemeleri" etkinliklerini silin, yoksa çift görünür.</p>
@@ -243,6 +249,18 @@
 <div class="sheet small chooser" id="chooser" role="dialog" aria-modal="true" aria-labelledby="ch-title" hidden>
   <div class="bar"><span></span><h2 id="ch-title">Ne eklemek istersin?</h2><button type="button" class="txt strong" data-close>Kapat</button></div>
   <div class="body"><div class="tiles" id="tiles"></div></div>
+</div>
+
+<!-- KİLİT -->
+<div class="lock" id="lock" role="dialog" aria-modal="true" aria-labelledby="lk-title" hidden>
+  <div class="lk-in">
+    <div class="w-logo" aria-hidden="true">₺</div>
+    <h2 id="lk-title">Şifreyi girin</h2>
+    <p class="lk-msg" id="lk-msg" role="alert"></p>
+    <div class="dots" id="lk-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="keys" id="lk-keys"></div>
+    <button type="button" class="lk-link" id="lk-alt"></button>
+  </div>
 </div>
 
 <!-- İLK AÇILIŞ -->

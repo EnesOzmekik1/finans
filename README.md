@@ -39,6 +39,8 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **Harcamalar:** elle ekleme ve kart ekstresi CSV aktarma (sütunları tanır, otomatik kategori, ödeme/iade atlanır, tekrar yükleme çift saymaz); aylık toplam ve kategori halkası.
 - **＋:** Varlık, Borç, Kart, Kredi, Harcama, Sabit ödeme, Hedef seçim ekranı.
 - **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
+- **Şifre kilidi:** 4 haneli şifre (tuzlu SHA-256 özeti saklanır, şifrenin kendisi değil); açılışta ve 1 dakikadan uzun arka planda kalınca sorar; 5 yanlışta 30 sn bekleme. Verileri şifrelemez.
+- **Net servet $:** Özet kartına dokununca ₺ ↔ $.
 - **Gizlilik düğmesi:** Özet'teki göz simgesi tutarları bulanıklaştırır.
 - **İlk açılış ekranı**, Varlıklar'da dağılım özeti, son 12 ay grafiğinde dokunarak ay seçme.
 - **Ayarlar** (Özet'in sağ üstünden): dolar kuru (internetten veya elle), tema (Otomatik/Açık/Koyu), JSON yedek (iPhone paylaşım menüsüyle Dosyalar/iCloud/AirDrop), yedekten geri yükleme, örnek veri, tüm veriyi silme (geri alınabilir).
@@ -62,7 +64,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 78 test, bağımlılık yok (Node 18+)
+node --test tests/        # 80 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

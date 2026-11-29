@@ -173,10 +173,14 @@
 
   function renderSummary() {
     const t = today(), nw = calc.netWorthAt(all(), t, rate()), ch = calc.change(all(), t, rate());
-    countUp($('net'), nw.net, neg);
+    const inUsd = data.settings.usd && rate() > 0, cv = (v) => (inUsd ? v / rate() : v);
+    const fx = inUsd ? (n) => (n < 0 ? '−' : '') + usd.format(Math.abs(n)) : neg, fp = inUsd ? (n) => usd.format(n) : fmt;
+    $('net-cap').textContent = inUsd ? 'Net servet ($) · ₺ için dokunun' : 'Net servet' + (rate() ? ' · $ için dokunun' : '');
+    if ($('net')._usd !== inUsd) { $('net')._v = $('assets')._v = $('debts')._v = undefined; $('net')._usd = inUsd; }
+    countUp($('net'), cv(nw.net), fx);
     $('hero').classList.toggle('minus', nw.net < 0);
-    countUp($('assets'), nw.assets, fmt);
-    countUp($('debts'), nw.debts, fmt);
+    countUp($('assets'), cv(nw.assets), fp);
+    countUp($('debts'), cv(nw.debts), fp);
     renderTicker();
     const d = $('delta');
     if (!data.items.length && !data.cards.length && !data.loans.length) { d.textContent = 'Başlamak için + ile varlık ekleyin.'; d.className = 'delta'; }
@@ -1168,7 +1172,65 @@
   document.querySelectorAll('[data-ics]').forEach((b) => b.addEventListener('click', exportCalendar));
 
   // ---- GİZLİLİK (tutarları gizle) ----
-  $('eye').addEventListener('click', () => { data.settings.hide = !data.settings.hide; commit(); });
+  $('eye').addEventListener('click', (e) => { e.stopPropagation(); data.settings.hide = !data.settings.hide; commit(); });
+  $('hero').addEventListener('click', () => {
+    if (!rate()) return toast('Önce dolar kurunu güncelleyin');
+    data.settings.usd = !data.settings.usd; if (!data.settings.usd) delete data.settings.usd; commit();
+  });
+
+  // ---- UYGULAMA KİLİDİ (4 haneli şifre) ----
+  const lock = { mode: null, pin: '', first: '', tries: 0, until: 0, hiddenAt: 0 };
+  fill($('lk-keys'), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k) => k
+    ? h('button', { type: 'button', class: 'key' + (k === '⌫' ? ' del' : ''), 'aria-label': k === '⌫' ? 'Sil' : k, onclick: () => lockKey(k) }, k)
+    : h('span')));
+  const TITLES_LK = { unlock: 'Şifreyi girin', set1: 'Yeni şifre (4 hane)', set2: 'Şifreyi tekrar girin', off: 'Mevcut şifreyi girin' };
+  function showLock(mode, msg) {
+    Object.assign(lock, { mode, pin: '' });
+    $('lk-title').textContent = TITLES_LK[mode];
+    $('lk-msg').textContent = msg || '';
+    $('lk-alt').textContent = mode === 'unlock' ? 'Şifremi unuttum' : 'Vazgeç';
+    drawDots(); $('lock').hidden = false; document.body.classList.add('locked');
+  }
+  function hideLock() { $('lock').hidden = true; lock.mode = null; document.body.classList.remove('locked'); }
+  function drawDots() { [...$('lk-dots').children].forEach((d, i) => d.classList.toggle('on', i < lock.pin.length)); }
+  function shake(msg) { $('lk-msg').textContent = msg; lock.pin = ''; drawDots(); $('lk-dots').classList.remove('shake'); void $('lk-dots').offsetWidth; $('lk-dots').classList.add('shake'); }
+  async function lockKey(k) {
+    if (!lock.mode) return;
+    if (Date.now() < lock.until) return shake(`Çok fazla deneme. ${Math.ceil((lock.until - Date.now()) / 1000)} sn bekleyin.`);
+    if (k === '⌫') { lock.pin = lock.pin.slice(0, -1); return drawDots(); }
+    if (lock.pin.length >= 4) return;
+    lock.pin += k; drawDots();
+    if (lock.pin.length < 4) return;
+    const pin = lock.pin, L = data.settings.lock;
+    if (lock.mode === 'set1') { lock.first = pin; return showLock('set2'); }
+    if (lock.mode === 'set2') {
+      if (pin !== lock.first) return showLock('set1', 'Şifreler aynı değil, baştan girin.');
+      const salt = calc.newSalt();
+      data.settings.lock = { salt, hash: await calc.hashPin(pin, salt) };
+      hideLock(); commit(); return toast('Şifre kilidi açıldı');
+    }
+    const ok = L && (await calc.hashPin(pin, L.salt)) === L.hash;
+    if (!ok) {
+      lock.tries++;
+      if (lock.tries >= 5) { lock.tries = 0; lock.until = Date.now() + 30000; return shake('Çok fazla yanlış deneme. 30 sn bekleyin.'); }
+      return shake('Yanlış şifre');
+    }
+    lock.tries = 0;
+    if (lock.mode === 'off') { delete data.settings.lock; hideLock(); commit(); return toast('Şifre kilidi kapatıldı'); }
+    hideLock();
+  }
+  $('lk-alt').addEventListener('click', () => {
+    if (lock.mode !== 'unlock') return hideLock();
+    if (!confirm('Şifreyi unuttuysanız tek yol bu cihazdaki TÜM verileri silmektir. Sonra yedekten geri yükleyebilirsiniz. Silinsin mi?')) return;
+    st.clear(); location.reload();
+  });
+  document.addEventListener('keydown', (e) => { if (lock.mode && /^[0-9]$/.test(e.key)) lockKey(e.key); else if (lock.mode && e.key === 'Backspace') lockKey('⌫'); });
+  $('lock-set').addEventListener('click', () => showLock('set1'));
+  $('lock-off').addEventListener('click', () => showLock('off'));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) lock.hiddenAt = Date.now();
+    else if (data.settings.lock && !lock.mode && Date.now() - lock.hiddenAt > 60000) showLock('unlock');
+  });
 
   // ---- İLK AÇILIŞ ----
   function finishWelcome() { $('welcome').hidden = true; data.settings.onboarded = true; commit(); }
@@ -1177,6 +1239,8 @@
 
   // ---- AYARLAR ----
   function renderSettings() {
+    $('lock-set').textContent = data.settings.lock ? 'Şifreyi değiştir' : 'Şifre kilidini aç';
+    $('lock-off').hidden = !data.settings.lock;
     if (document.activeElement !== $('rate-in')) $('rate-in').value = rate() ? rate2(rate()) : '';
     $('rate-info').textContent = (rate() ? `Son güncelleme: ${rateAge()}. ` : '') +
       'Dolar varlıklar ve $ kart borçları net servete bu kurla ₺ olarak eklenir. "Güncelle" yalnızca kuru sorar; verileriniz gönderilmez.';
@@ -1283,6 +1347,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
   render();
+  if (data.settings.lock) showLock('unlock');
   if (!data.settings.onboarded && !data.items.length && !data.cards.length && !data.payments.length) $('welcome').hidden = false;
   if (!persistent) toast('Tarayıcı depolaması kapalı: veriler sayfa kapanınca kaybolur.');
 

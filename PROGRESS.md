@@ -74,6 +74,9 @@
 - [x] Yedek tercihleri taşır (limitler, borç planı, kur) — uygulama silinip eklenince kaybolmasın.
 - [x] Özet'te "Bugün harcayabileceğin". 78 test.
 
+## v16 — İyileştirme turu 2 (2026-11-30)
+- [x] Şifre kilidi (hashPin: SHA-256 × 1000, tuz; kilit ekranı tuş takımı; unutursa tüm veriyi silme yolu); net servet $ gösterimi. Tarayıcıda denendi; 80 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

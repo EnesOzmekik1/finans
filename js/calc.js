@@ -663,6 +663,17 @@
       projectedSpend: round2(spent + avg * (dim - day)), projectedNet: round2(r.income - r.fixed - r.loanTotal - (spent + avg * (dim - day))) };
   }
 
+  // ---- Uygulama kilidi ----
+  const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const validPin = (pin) => /^\d{4}$/.test(String(pin));
+  /** Şifre özeti: SHA-256(tuz + şifre), 1000 tur. Veriyi şifrelemez; yalnızca şifreyi düz saklamamak için. */
+  async function hashPin(pin, salt) {
+    let h = new TextEncoder().encode(salt + ':' + pin);
+    for (let i = 0; i < 1000; i++) h = await crypto.subtle.digest('SHA-256', h);
+    return hex(h);
+  }
+  const newSalt = () => hex(crypto.getRandomValues(new Uint8Array(16)));
+
   // ---- Takvim (.ics) ----
   const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => '\\' + m).replace(/\r?\n/g, ' ');
   const ymd = (d) => d.replace(/-/g, '');
@@ -723,7 +734,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;
