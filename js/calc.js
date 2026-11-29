@@ -118,7 +118,8 @@
     }
     if (!history.length) errors.push('Geçerli bir değer girilmeli');
     if (errors.length) return { ok: false, errors };
-    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), kind, type: r.type, cur: r.cur === 'USD' ? 'USD' : 'TRY', name, note: String(r.note || '').trim().slice(0, 200), history } };
+    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), kind, type: r.type, cur: r.cur === 'USD' ? 'USD' : 'TRY', name, note: String(r.note || '').trim().slice(0, 200), history,
+      ...(LINKS.includes(r.link) && r.cur !== 'USD' ? { link: r.link } : {}) } };
   }
 
   const lastEntry = (item) => item.history[item.history.length - 1];
@@ -207,6 +208,25 @@
   }
 
   // ---- Piyasa (finans.truncgil.com/v4/today.json) ----
+  /** Varlığın değerini piyasadan alabileceği semboller (₺ fiyatlı). */
+  const LINKS = ['GRA', 'CEYREKALTIN', 'USD', 'EUR'];
+  /**
+   * Piyasaya bağlı, miktarı girilmiş ₺ varlıkları güncel fiyatla yeniden değerler (o günün kaydı).
+   * rows: parseMarket satırları. Döner: {items, changed: [ad]}.
+   */
+  function revalue(items, rows, date) {
+    const price = new Map(rows.map((r) => [r.id, r.price]));
+    const changed = [];
+    const out = items.map((it) => {
+      const p = it.link && price.get(it.link), e = it.history[it.history.length - 1];
+      if (!p || !e || !(e.qty > 0)) return it;
+      const v = { date, qty: e.qty, price: round2(p), value: round2(e.qty * p) };
+      if (e.value === v.value && e.price === v.price) return it;
+      changed.push(it.name);
+      return { ...it, history: upsertEntry(it.history, v) };
+    });
+    return { items: out, changed };
+  }
   const MARKET = [
     { id: 'USD', name: 'Dolar', unit: '₺' }, { id: 'EUR', name: 'Euro', unit: '₺' },
     { id: 'GRA', name: 'Gram altın', unit: '₺' }, { id: 'CEYREKALTIN', name: 'Çeyrek altın', unit: '₺' },
@@ -701,7 +721,7 @@
 
   const api = {
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
-    TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
+    TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
     buildICS, monthlyRule, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };

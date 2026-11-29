@@ -523,3 +523,16 @@ test('forecast: günlük harcanabilir ve ay sonu tahmini', () => {
   assert.equal(f.projectedNet, 9000);
   assert.equal(c.forecast({ ...d, expenses: [c.validateExpense({ amount: 40000, date: '2026-11-05' }).value] }, '2026-11-10', 50).safeDaily, 0);
 });
+
+test('piyasaya bağlı varlık yeniden değerlenir', () => {
+  const g = c.validateItem({ kind: 'asset', type: 'gold', name: 'Gram', link: 'GRA', history: [{ date: '2026-11-01', qty: 10, price: 3000 }] }).value;
+  const u = c.validateItem({ kind: 'asset', type: 'fx', cur: 'USD', name: '$', link: 'USD', history: [E('2026-11-01', 100)] }).value;
+  const m = c.validateItem({ kind: 'asset', type: 'gold', name: 'Elle', history: [{ date: '2026-11-01', qty: 5, price: 3000 }] }).value;
+  assert.equal(g.link, 'GRA');
+  assert.equal(u.link, undefined, '$ varlık zaten kurla çevriliyor');
+  const r = c.revalue([g, u, m], [{ id: 'GRA', price: 5964.82 }], '2026-11-30');
+  assert.deepEqual(r.changed, ['Gram']);
+  assert.deepEqual(r.items[0].history.at(-1), { date: '2026-11-30', qty: 10, price: 5964.82, value: 59648.2 });
+  assert.equal(r.items[2], m);
+  assert.deepEqual(c.revalue(r.items, [{ id: 'GRA', price: 5964.82 }], '2026-11-30').changed, []);
+});

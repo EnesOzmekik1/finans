@@ -69,6 +69,11 @@
 - [x] Arayüz: Bütçe'de "Bugün harcayabileceğin" + ay sonu tahmini, kategori limitleri (satırda düzenlenir, prompt yok), Sabit'te abonelik özeti ve etiketi, formda Abonelik + Deneme bitişi, Özet uyarıları. Tarayıcıda açık/koyu doğrulandı; 76 test.
 - Düzeltilen: ay sonu net iki satıra kırılıyordu; örnek deneme tarihi ay sonunda geçmişe düşüyordu (gerçek tarih aritmetiği); prompt() yerine satır içi giriş.
 
+## v15 — İyileştirme turu 1 (2026-11-30)
+- [x] Varlık "Fiyat kaynağı" (GRA/ÇEYREK/USD/EUR, yalnızca ₺ ve miktarlı): fiyat çekince `revalue` ile o günün kaydı (canlı veriyle denendi: 15 gr → ₺89.462,85).
+- [x] Yedek tercihleri taşır (limitler, borç planı, kur) — uygulama silinip eklenince kaybolmasın.
+- [x] Özet'te "Bugün harcayabileceğin". 78 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

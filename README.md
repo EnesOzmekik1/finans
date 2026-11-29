@@ -16,6 +16,7 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **Özet:** büyük net servet (₺; $ kalemler kurla çevrilir), dolar kuru ve "Kuru güncelle" düğmesi, (varlıklar − borçlar), geçen ayın sonuna göre ₺ ve % değişim, türe göre halka grafik, son 12 ayın net serveti (çubuk), yaklaşan ödeme ve yedek hatırlatması.
 - **Varlıklar:** Nakit, Banka, Altın, Döviz, Hisse/Fon, Kripto, Gayrimenkul, Araç, Diğer; borçlar (Kredi, Kredi kartı, Diğer borç) ayrı grupta.
   - Dokununca değer güncellenir; her güncelleme o günün kaydı olur (aynı gün tekrar güncellenirse üzerine yazılır), değer geçmişi panelde görünür.
+  - Altın/döviz için **Fiyat kaynağı** (gram altın, çeyrek, dolar, euro): "Fiyatları güncelle"de değer güncel fiyatla otomatik yenilenir.
   - Altın/döviz/hisse/kripto için isteğe bağlı **miktar × birim fiyat** (ör. 10 gr × 3.000 ₺ → 30.000 ₺). Fiyatlar elle girilir; uygulama internetten fiyat çekmez.
   - **Sola kaydırınca silme**, ardından "Geri al".
 - **Alacaklar:** başkasının size borcu "Alacak" türünde varlık olarak girilir.
@@ -61,7 +62,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 76 test, bağımlılık yok (Node 18+)
+node --test tests/        # 78 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

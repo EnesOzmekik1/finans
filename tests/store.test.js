@@ -54,7 +54,7 @@ test('sanitize geçersiz kayıtları, tekrar id ve kötü ayarı eler', () => {
 test('yedek: toBackup → parseBackup gidiş dönüşü', () => {
   const d = S.defaults(); d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
   const r = S.parseBackup(S.toBackup(d, '2025-03-01'));
-  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], dropped: 0 });
+  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], dropped: 0, prefs: {} });
 });
 
 test('parseBackup yanlış dosyayı reddeder, bozuk kayıtları sayar', () => {
@@ -139,4 +139,11 @@ test('kategori limitleri ve abonelik alanları temizlenir', () => {
   assert.deepEqual(d.settings.limits, { food: 3000 });
   assert.deepEqual([d.payments[0].sub, d.payments[0].trial], [true, '2026-12-01']);
   assert.equal(S.sanitize({ settings: { limits: { x: 1 } } }).settings.limits, undefined);
+});
+
+test('yedek tercihleri taşır (limitler, plan, kur)', () => {
+  const d = S.defaults(); d.settings.limits = { food: 3000 }; d.settings.payoff = { USD: { budget: 500, method: 'avalanche' } };
+  Object.assign(d.settings, { rate: 50.78, rateDate: '2026-11-30', rateSrc: 'api' });
+  const r = S.parseBackup(S.toBackup(d, '2026-11-30'));
+  assert.deepEqual(r.prefs, { limits: { food: 3000 }, payoff: { USD: { budget: 500, method: 'avalanche' } }, rate: 50.78, rateDate: '2026-11-30', rateSrc: 'api' });
 });

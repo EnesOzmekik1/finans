@@ -394,6 +394,11 @@
     if (ch.hasPrev) rows.push(row('stock', '#5e5ce6', 'Net servet', signed(ch.diff), ch.diff >= 0 ? 'pos' : 'neg'));
     if (moves.length) rows.push(row(moves[0].x.type, calc.typeInfo(moves[0].x.type).color, `En çok artan: ${moves[0].x.name}`, signed(calc.round2(moves[0].d)), moves[0].d >= 0 ? 'pos' : 'neg'));
     const rp = calc.monthReport(data, m, r, thisMonth());
+    if (data.incomes.length || data.extras.length) {
+      const f = calc.forecast(data, t, r);
+      rows.unshift(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: f.safeDaily > 0 ? '#34c759' : '#ff3b30' } }, svgIcon('cash')),
+        h('span', { class: 'tx-main' }, 'Bugün harcayabileceğin', h('small', {}, `Ay sonuna ${f.daysLeft} gün · serbest ${money0.format(Math.max(0, f.free))}`)), h('b', { class: 'amtx ' + (f.safeDaily > 0 ? 'pos' : 'neg') }, money0.format(f.safeDaily))));
+    }
     if (rp.income) rows.push(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: '#00c7be' } }, svgIcon('income')),
       h('span', { class: 'tx-main' }, 'Gelir', h('small', {}, `Gider ${money0.format(rp.spend)} · net ${neg(rp.net)}`)), h('b', { class: 'amtx pos' }, money0.format(rp.income))));
     if (ex.total || exPrev.total) rows.push(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: '#34c759' } }, svgIcon('cash')),
@@ -859,6 +864,7 @@
     show('[data-for="named"]', !exp);
     show('[data-for="expcard"]', k === 'exp');
     show('[data-for="sub"]', k === 'pay');
+    show('[data-for="link"]', qtyMode() && state.cur === 'TRY');
     show('[data-for="trial"]', k === 'pay' && F.sub.checked);
     show('[data-for="goal"]', goal);
     show('[data-for="goalitem"]', goal && state.gtype === 'item');
@@ -874,7 +880,7 @@
     F.crate.placeholder = state.cur === 'USD' ? 'Örn. 24,99' : 'Örn. 4,25';
     sheet.querySelector('[data-for="qty"] + [data-for="qty"] span').textContent = `Birim fiyat (${state.cur === 'USD' ? '$' : '₺'})`;
     F.name.placeholder = inc ? 'Örn. Burs' : goal ? 'Örn. Ev peşinatı' : pay ? 'Örn. Kira' : card ? 'Örn. Chase Freedom' : k === 'debt' ? 'Örn. Konut kredisi' : { gold: 'Örn. Gram altın', fx: 'Örn. Dolar', stock: 'Örn. Endeks fonu', crypto: 'Örn. Bitcoin', estate: 'Örn. Ev', vehicle: 'Örn. Araba', receivable: "Örn. Ahmet'in borcu" }[state.type] || 'Örn. Vadesiz hesap';
-    $('s-hint').textContent = qtyMode() ? 'Miktar ve birim fiyat girerseniz değer otomatik hesaplanır. Fiyatı güncel piyasadan siz girin.'
+    $('s-hint').textContent = qtyMode() ? 'Miktar ve birim fiyat girerseniz değer otomatik hesaplanır. "Fiyat kaynağı" seçerseniz Piyasa\'da "Fiyatları güncelle"ye her bastığınızda değer güncel fiyatla yenilenir.'
       : inc ? 'Her ay gelen gelir (burs, maaş). Bütçe sayfasında "bu ay alındı" diye işaretlersiniz.'
       : xinc ? 'Tek seferlik gelir; not olarak işin adını yazın.'
       : pay ? '31 gibi günler kısa aylarda ayın son gününe kayar.'
@@ -905,6 +911,7 @@
     state.preCard = null;
     F.keep.checked = kind === 'card' && rec ? rec.keep : state.cur === 'USD';
     F.sub.checked = kind === 'pay' && rec ? !!rec.sub : false;
+    F.link.value = rec && rec.link ? rec.link : '';
     F.trial.value = kind === 'pay' && rec && rec.trial ? rec.trial : '';
     F.qty.value = e && e.qty ? input(e.qty) : '';
     F.price.value = e && e.qty ? input(e.price) : '';
@@ -1057,7 +1064,7 @@
       return;
     }
     const old = ed && data.items.find((x) => x.id === ed.id), w = withEntry(old, en.value);
-    const v = calc.validateItem({ id: ed && ed.id, kind: state.kind, type: state.type, cur: state.cur, name: F.name.value, note: F.note.value, history: w.history });
+    const v = calc.validateItem({ id: ed && ed.id, kind: state.kind, type: state.type, cur: state.cur, name: F.name.value, note: F.note.value, history: w.history, link: qtyMode() ? F.link.value || null : null });
     if (!v.ok) return err(v);
     data.items = ed ? calc.replace(data.items, ed.id, v.value) : calc.add(data.items, v.value);
     hideDialogs(); commit();
@@ -1123,9 +1130,11 @@
       if (!res.ok) throw new Error('Sunucu yanıt vermedi (' + res.status + ')');
       const r = calc.parseMarket(await res.json());
       data.market = { fetched: new Date().toISOString(), updated: r.updated, rows: r.rows };
+      const rv = calc.revalue(data.items, r.rows, today());
+      data.items = rv.items;
       const u = r.rows.find((x) => x.id === 'USD');
       if (u) setRate(Math.round(u.price * 1e4) / 1e4, 'api'); else commit();
-      toast('Fiyatlar güncellendi');
+      toast('Fiyatlar güncellendi' + (rv.changed.length ? ` · ${rv.changed.length} varlık yeniden değerlendi` : ''));
     } catch (err) {
       toast('Fiyatlar alınamadı' + (navigator.onLine === false ? ': internet yok' : ': ' + err.message));
     } finally { mFetching = false; $('market-btn').disabled = false; }
@@ -1206,7 +1215,7 @@
     if ((data.items.length || data.payments.length || data.cards.length) &&
       !confirm(`Mevcut veriler (${data.items.length} kalem, ${data.cards.length} kart, ${data.payments.length} ödeme) yedektekilerle değiştirilecek. Devam edilsin mi?`)) return;
     change(`${r.items.length} kalem, ${r.cards.length} kart, ${r.payments.length} ödeme yüklendi` + (r.dropped ? ` (${r.dropped} hatalı kayıt atlandı)` : ''),
-      () => { data.items = r.items; data.payments = r.payments; data.cards = r.cards; data.scores = r.scores; data.loans = r.loans; data.goals = r.goals; data.expenses = r.expenses; data.incomes = r.incomes; data.extras = r.extras; });
+      () => { data.items = r.items; data.payments = r.payments; data.cards = r.cards; data.scores = r.scores; data.loans = r.loans; data.goals = r.goals; data.expenses = r.expenses; data.incomes = r.incomes; data.extras = r.extras; Object.assign(data.settings, r.prefs); });
   });
 
   $('sample').addEventListener('click', () => {
@@ -1217,7 +1226,7 @@
     const raw = [
       { kind: 'asset', type: 'bank', name: 'Vadesiz hesap', history: series((i) => ({ value: 18000 + i * 1500 + (i % 3) * 700 })) },
       { kind: 'asset', type: 'cash', name: 'Cüzdan', history: [{ date: dates[0], value: 1500 }] },
-      { kind: 'asset', type: 'gold', name: 'Gram altın', history: series((i) => ({ qty: 10 + (i >= 6 ? 5 : 0), price: 2600 + i * 60 })) },
+      { kind: 'asset', type: 'gold', name: 'Gram altın', link: 'GRA', history: series((i) => ({ qty: 10 + (i >= 6 ? 5 : 0), price: 2600 + i * 60 })) },
       { kind: 'asset', type: 'fx', cur: 'USD', name: 'ABD banka hesabı', history: series((i) => ({ value: 2500 + i * 150 })) },
       { kind: 'asset', type: 'stock', name: 'Endeks fonu', history: series((i) => ({ value: 20000 + i * 1200 - (i === 7 ? 4000 : 0) })) },
       { kind: 'asset', type: 'vehicle', name: 'Araba', history: series((i) => ({ value: 650000 - i * 5000 })) },

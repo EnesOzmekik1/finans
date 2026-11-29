@@ -65,18 +65,23 @@
   }
 
   /** Yedek dosyasının metni (okunaklı JSON). */
-  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras }, null, 1);
+  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras,
+    // tercihler: kategori limitleri, borç planı, kur (tema hariç)
+    prefs: { limits: data.settings.limits, payoff: data.settings.payoff, rate: data.settings.rate, rateDate: data.settings.rateDate, rateSrc: data.settings.rateSrc } }, null, 1);
 
   /** Yedek metnini okur; geçersizse Error fırlatır. Ayarlar (tema) korunur, çağıran birleştirir. */
   function parseBackup(text) {
     let o;
     try { o = JSON.parse(text); } catch (e) { throw new Error('Dosya JSON değil'); }
     if (!o || o.app !== APP || o.v !== 2) throw new Error('Bu bir Finans v2 yedeği değil');
-    const d = sanitize(o);
+    const d = sanitize({ ...o, settings: o.prefs || {} });
     const n = (k) => (Array.isArray(o[k]) ? o[k].length : 0);
     const K = ['items', 'payments', 'cards', 'scores', 'loans', 'goals', 'expenses', 'incomes', 'extras'];
     const dropped = K.reduce((a, k) => a + n(k) - d[k].length, 0);
-    const out = { dropped };
+    const st = d.settings;
+    const prefs = {};
+    for (const k of ['limits', 'payoff', 'rate', 'rateDate', 'rateSrc']) if (st[k] != null) prefs[k] = st[k];
+    const out = { dropped, prefs };
     for (const k of K) out[k] = d[k];
     return out;
   }
