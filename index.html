@@ -64,7 +64,6 @@
 <section class="tab" id="tab-cards" data-tab="cards" hidden>
   <header class="large"><h1>Kartlar</h1></header>
   <div class="group">
-    <button class="cell" data-go="pays"><span>Harcamalar ve sabit ödemeler</span><span class="val" id="pays-link"></span><span class="chev-r" aria-hidden="true">›</span></button>
     <button class="cell" id="open-calc"><span>Kredi hesapla ve karşılaştır</span><span class="chev-r" aria-hidden="true">›</span></button>
   </div>
   <div id="cards"></div>
@@ -83,8 +82,19 @@
 
 <!-- SABİT ÖDEMELER -->
 <section class="tab" id="tab-pays" data-tab="pays" hidden>
-  <header class="large"><h1>Harcamalar</h1><button class="txt" data-go="cards">‹ Kartlar</button></header>
+  <header class="large"><h1>Bütçe</h1></header>
   <div class="month" id="exp-month"></div>
+  <div class="hero-card rep" id="rep"></div>
+  <div class="group share-rep"><button class="cell link center" id="rep-share">Aylık raporu paylaş (Excel / CSV)</button></div>
+  <div id="rep-out"></div>
+  <h2 class="gh">Gelirler</h2>
+  <div id="incs"></div>
+  <div id="xincs"></div>
+  <div class="group inc-add">
+    <button class="cell link center" id="add-inc">＋ Düzenli gelir (burs, maaş)</button>
+    <button class="cell link center" id="add-xinc">＋ Ek gelir (günlük iş vb.)</button>
+  </div>
+  <h2 class="gh big-gh">Harcamalar</h2>
   <div class="group pad exp-top">
     <span class="cap" id="exp-cap"></span>
     <p class="big amtx" id="exp-total"></p>
@@ -122,7 +132,7 @@
 
 <!-- PİYASA -->
 <section class="tab" id="tab-market" data-tab="market" hidden>
-  <header class="large"><h1>Piyasa</h1></header>
+  <header class="large"><h1>Piyasa</h1><button class="txt" data-go="summary">‹ Özet</button></header>
   <div class="group"><button class="cell link center" id="market-btn">Fiyatları güncelle</button></div>
   <p class="foot" id="market-info"></p>
   <div id="market"></div>
@@ -170,7 +180,7 @@
   <button data-go="items"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10.5h17M8 6V4.5h8V6"/></svg>Varlıklar</button>
   <button class="add" id="add" aria-label="Ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-go="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>Kartlar</button>
-  <button data-go="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5h17"/><path d="M4 15l4.5-4.5 3.5 3.5L19.5 6.5"/><path d="M15 6.5h4.5V11"/></svg>Piyasa</button>
+  <button data-go="pays"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h14.5a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18V7.5z"/><path d="M4 7.5V6a1.5 1.5 0 011.5-1.5H16V7.5"/><path d="M16 13.5h4"/></svg>Bütçe</button>
 </nav>
 
 <!-- EKLE / DÜZENLE PANELİ -->

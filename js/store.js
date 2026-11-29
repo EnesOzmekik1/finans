@@ -6,7 +6,7 @@
   const KEY = 'ft.v2';
   const APP = 'finans';
 
-  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], loans: [], goals: [], expenses: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null, hide: false, onboarded: false }, market: null });
+  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], loans: [], goals: [], expenses: [], incomes: [], extras: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null, hide: false, onboarded: false }, market: null });
 
   /** Puanlar: geçerliler, tarih başına bir (son yazılan), sıralı. */
   const cleanScores = (list) => (Array.isArray(list) ? list : []).map(calc.validateScore).filter((r) => r.ok)
@@ -29,6 +29,8 @@
     d.loans = clean(raw.loans, calc.validateLoan);
     d.goals = clean(raw.goals, calc.validateGoal);
     d.expenses = clean(raw.expenses, calc.validateExpense);
+    d.incomes = clean(raw.incomes, calc.validateIncome);
+    d.extras = clean(raw.extras, calc.validateExtra);
     const s = raw.settings || {};
     if (Number(s.rate) > 1 && Number(s.rate) < 10000 && calc.isDate(s.rateDate)) {
       Object.assign(d.settings, { rate: Number(s.rate), rateDate: s.rateDate, rateSrc: s.rateSrc === 'manual' ? 'manual' : 'api' });
@@ -49,7 +51,7 @@
   }
 
   /** Yedek dosyasının metni (okunaklı JSON). */
-  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses }, null, 1);
+  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras }, null, 1);
 
   /** Yedek metnini okur; geçersizse Error fırlatır. Ayarlar (tema) korunur, çağıran birleştirir. */
   function parseBackup(text) {
@@ -58,7 +60,7 @@
     if (!o || o.app !== APP || o.v !== 2) throw new Error('Bu bir Finans v2 yedeği değil');
     const d = sanitize(o);
     const n = (k) => (Array.isArray(o[k]) ? o[k].length : 0);
-    const K = ['items', 'payments', 'cards', 'scores', 'loans', 'goals', 'expenses'];
+    const K = ['items', 'payments', 'cards', 'scores', 'loans', 'goals', 'expenses', 'incomes', 'extras'];
     const dropped = K.reduce((a, k) => a + n(k) - d[k].length, 0);
     const out = { dropped };
     for (const k of K) out[k] = d[k];

@@ -54,7 +54,7 @@ test('sanitize geçersiz kayıtları, tekrar id ve kötü ayarı eler', () => {
 test('yedek: toBackup → parseBackup gidiş dönüşü', () => {
   const d = S.defaults(); d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
   const r = S.parseBackup(S.toBackup(d, '2025-03-01'));
-  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], dropped: 0 });
+  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], dropped: 0 });
 });
 
 test('parseBackup yanlış dosyayı reddeder, bozuk kayıtları sayar', () => {
@@ -117,4 +117,13 @@ test('kredi, hedef, harcama gidiş dönüşü ve temizlik', () => {
   assert.deepEqual([d.loans, d.goals, d.expenses], [[LN], [GL], [EX]]);
   const r = S.parseBackup(S.toBackup(d, '2026-11-29'));
   assert.deepEqual([r.loans, r.goals, r.expenses, r.dropped], [[LN], [GL], [EX], 0]);
+});
+
+test('gelirler gidiş dönüşü', () => {
+  const IN = { id: 'i1', name: 'Burs', amount: 3000, day: 15, note: '', paid: ['2026-11'], cur: 'TRY' };
+  const XT = { id: 'x1', date: '2026-11-20', amount: 120, cur: 'USD', cat: 'gig', note: 'Taşıma işi' };
+  const d = S.sanitize({ incomes: [IN, { id: 'i2', amount: 0 }], extras: [XT, { id: 'x2', date: 'x' }] });
+  assert.deepEqual([d.incomes, d.extras], [[IN], [XT]]);
+  const r = S.parseBackup(S.toBackup(d, '2026-11-29'));
+  assert.deepEqual([r.incomes, r.extras, r.dropped], [[IN], [XT], 0]);
 });

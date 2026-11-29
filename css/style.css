@@ -397,3 +397,13 @@ svg.si { width: 20px; height: 20px; stroke-width: 1.9; }
 .big-gh { margin-top: 30px; }
 header.large .txt { white-space: nowrap; flex: none; }
 #tab-loan header h1 { font-size: 26px; line-height: 1.15; }
+
+/* v11: bütçe */
+.rep { margin-top: 4px; }
+.share-rep { margin-top: 12px; }
+.rep-lines { margin-top: 12px; }
+.inc-add { margin-top: 10px; }
+.group.gap { margin-top: 10px; }
+.swipe.inc.paid .amt { text-decoration: none; color: var(--pos); }
+.swipe.inc.paid .tx-main small { color: var(--pos); }
+.cell.ms > .tx-main { flex: 1; }

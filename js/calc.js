@@ -501,6 +501,58 @@
     return { list: out, added, dup };
   }
 
+  // ---- Gelirler ----
+  const INC_CATS = [
+    { id: 'salary', name: 'Maaş', color: '#34c759' }, { id: 'grant', name: 'Burs', color: '#5e5ce6' },
+    { id: 'gig', name: 'Günlük iş', color: '#ff9500' }, { id: 'sale', name: 'Satış', color: '#30b0c7' },
+    { id: 'gift', name: 'Hediye', color: '#ff2d55' }, { id: 'other', name: 'Diğer', color: '#8e8e93' },
+  ];
+  /** Düzenli gelir: sabit ödeme gibi (ad, tutar, ayın günü, alındı ayları) + para birimi. */
+  function validateIncome(raw) {
+    const v = validatePayment(raw);
+    if (v.ok) v.value.cur = raw && raw.cur === 'USD' ? 'USD' : 'TRY';
+    return v;
+  }
+  /** Tek seferlik (ek) gelir. */
+  function validateExtra(raw) {
+    const v = validateExpense({ ...(raw || {}), cat: 'other' });
+    if (v.ok) { v.value.cat = INC_CATS.some((c) => c.id === (raw && raw.cat)) ? raw.cat : 'other'; delete v.value.src; }
+    return v;
+  }
+
+  /**
+   * Aylık rapor (ekstre). d: {incomes, extras, expenses, payments, loans}; tutarlar ₺.
+   * Gider = harcamalar + sabit ödemeler + o ay vadesi gelen kredi taksitleri.
+   */
+  function monthReport(d, month, rate, nowMonth) {
+    const T = (v, cur) => toTry(v, cur, rate);
+    // Geçmiş aylarda yalnızca "alındı" işaretli düzenli gelir sayılır; bu ay ve sonrası beklenen gelirdir
+    const rec = (d.incomes || []).map((i) => ({ name: i.name, amount: T(i.amount, i.cur), got: isPaid(i, month) }))
+      .filter((x) => x.got || !nowMonth || month >= nowMonth);
+    const ext = (d.extras || []).filter((e) => e.date.slice(0, 7) === month).map((e) => ({ name: e.note || e.cat, cat: e.cat, date: e.date, amount: T(e.amount, e.cur) }));
+    const ex = monthExpenses(d.expenses || [], month, rate);
+    const fixed = monthTotal(d.payments || []);
+    const loans = (d.loans || []).flatMap((l) => loanPlan(l).rows.filter((r) => r.date.slice(0, 7) === month).map((r) => ({ name: l.name, amount: r.payment })));
+    const sum = (a) => round2(a.reduce((x, y) => x + y.amount, 0));
+    const income = round2(sum(rec) + sum(ext)), loanTotal = sum(loans);
+    const spend = round2(ex.total + fixed + loanTotal);
+    return { month, income, recurring: sum(rec), extra: sum(ext), rec, ext, expenses: ex.total, cats: ex.cats, fixed, loans, loanTotal, spend,
+      net: round2(income - spend), saving: income > 0 ? (income - spend) / income : null };
+  }
+  /** Raporu CSV'ye çevirir (Excel/Numbers açar; ; ayraç, UTF-8 BOM). */
+  function reportCSV(r, labels) {
+    const q = (x) => (/[;"\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : String(x));
+    const n = (v) => String(round2(v)).replace('.', ',');
+    const L = [['Bölüm', 'Kalem', 'Tutar (TL)']];
+    for (const x of r.rec) L.push(['Düzenli gelir', x.name + (x.got ? '' : ' (alınmadı)'), n(x.amount)]);
+    for (const x of r.ext) L.push(['Ek gelir', `${x.date} ${x.name}`, n(x.amount)]);
+    for (const x of r.cats) L.push(['Harcama', (labels && labels[x.cat]) || x.cat, n(-x.total)]);
+    if (r.fixed) L.push(['Sabit ödemeler', 'Toplam', n(-r.fixed)]);
+    for (const x of r.loans) L.push(['Kredi taksiti', x.name, n(-x.amount)]);
+    L.push(['Toplam', 'Gelir', n(r.income)], ['Toplam', 'Gider', n(-r.spend)], ['Toplam', 'Net', n(r.net)]);
+    return '﻿' + L.map((row) => row.map(q).join(';')).join('\r\n') + '\r\n';
+  }
+
   // ---- Takvim (.ics) ----
   const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => '\\' + m).replace(/\r?\n/g, ' ');
   const ymd = (d) => d.replace(/-/g, '');
@@ -561,7 +613,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

@@ -50,6 +50,11 @@
 ## v10 — Alacak + kullanılabilir limit (2026-11-29)
 - [x] "Alacak" varlık türü (kişi simgesi). Kartta "Kullanılabilir limit" alanı: borç = limit − kullanılabilir, düzenlemede geri doldurulur, büyükse hata; kartta "Kullanılabilir" satırı. Tarayıcıda denendi (₺2.500 alacak, 50.000/42.300 → 7.700 borç, net −5.200); 63 test.
 
+## v11 — Gelirler + aylık rapor (2026-11-29)
+- [x] Düzenli gelir (validatePayment + para birimi; alındı ayları), ek gelir (INC_CATS), `monthReport` (gider = harcama + sabit + o ayın taksitleri; geçmiş ayda yalnızca alınan düzenli gelir), `reportCSV` (; ayraç, BOM).
+- [x] Alt menü: Özet · Varlıklar · ＋ · Kartlar · Bütçe (Piyasa Özet şeridinden). ＋ seçimine Düzenli gelir / Ek gelir.
+- [x] Tarayıcıda denendi: ek/düzenli gelir ekleme, rapor paylaşımı (sahte share), ay geçişi, açık/koyu; 66 test. Düzeltilen: "%-20" metni, gider tutarları hizası, geçmiş ayda alınmamış gelirin sayılması, aşırı oran metni.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

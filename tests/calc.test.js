@@ -413,3 +413,33 @@ test('alacak varlık türü', () => {
   assert.ok(a.ok);
   assert.equal(c.netWorthAt([a.value], '2026-11-29').net, 2500);
 });
+
+test('validateIncome / validateExtra', () => {
+  assert.equal(c.validateIncome({ name: 'Maaş', amount: '2.000', day: 1, cur: 'USD' }).value.cur, 'USD');
+  assert.equal(c.validateIncome({ name: 'x', amount: 1, day: 40 }).ok, false);
+  const x = c.validateExtra({ amount: '1.500', date: '2026-11-20', cat: 'gig', note: 'Günlük iş' }).value;
+  assert.deepEqual([x.amount, x.cat, x.cur, 'src' in x], [1500, 'gig', 'TRY', false]);
+  assert.equal(c.validateExtra({ amount: 5, date: '2026-11-20', cat: 'market' }).value.cat, 'other');
+});
+
+test('monthReport: gelir, gider (harcama + sabit + taksit), net, tasarruf', () => {
+  const d = {
+    incomes: [c.validateIncome({ name: 'Burs', amount: 3000, day: 15, paid: ['2026-11'] }).value, c.validateIncome({ name: 'İş', amount: 100, day: 1, cur: 'USD' }).value],
+    extras: [c.validateExtra({ amount: 1500, date: '2026-11-20', cat: 'gig' }).value, c.validateExtra({ amount: 999, date: '2026-10-20' }).value],
+    expenses: [c.validateExpense({ amount: 2000, date: '2026-11-03', cat: 'market' }).value],
+    payments: [c.validatePayment({ name: 'Kira', amount: 4000, day: 1 }).value],
+    loans: [loan({ principal: 12000, rate: 0, months: 12, kkdf: 0, bsmv: 0, first: '2026-01-10' }).value],
+  };
+  const r = c.monthReport(d, '2026-11', 50);
+  assert.deepEqual([r.recurring, r.extra, r.income], [8000, 1500, 9500]);
+  assert.deepEqual([r.expenses, r.fixed, r.loanTotal, r.spend, r.net], [2000, 4000, 1000, 7000, 2500]);
+  assert.ok(Math.abs(r.saving - 2500 / 9500) < 1e-9);
+  assert.deepEqual(r.rec.map((x) => x.got), [true, false]);
+  assert.equal(c.monthReport({}, '2026-11', 50).saving, null);
+  assert.equal(c.monthReport(d, '2026-11', 50, '2026-12').recurring, 3000, 'geçmiş ay: yalnızca alınan');
+  assert.equal(c.monthReport(d, '2026-11', 50, '2026-11').recurring, 8000, 'bu ay: beklenen dahil');
+  const csv = c.reportCSV(r, { market: 'Market' });
+  assert.ok(csv.startsWith('\uFEFFBölüm;Kalem;Tutar (TL)'));
+  assert.ok(csv.includes('Harcama;Market;-2000'));
+  assert.ok(csv.includes('Toplam;Net;2500'));
+});
