@@ -18,6 +18,11 @@
 - [x] 393×852 açık/koyu doğrulandı: kart ekleme/hata, ₺ kart, $ varlık, elle kur, internetten kur (50,79), ödendi anahtarı, konsol temiz; 45 test
 - Düzeltilen: güneşe benzeyen dişli → "Ayarlar" yazısı; ABD kartları üstte; uzun tarih satırı kısaltıldı; ödenmiş kartta sonraki ayın son ödeme günü; puan grafiğinde son etiket kesiliyordu; koyu temada seçili segment görünmüyordu; kur 4 hane gösteriliyordu → 2.
 
+## v5 — Piyasa (2026-11-29)
+- [x] Piyasa sekmesi: USD, EUR, gram ve çeyrek altın, BIST 100 (finans.truncgil.com/v4/today.json, yalnızca düğmeyle); son fiyatlar saklanır; dolar kurunu da günceller. S&P500 yok (kullanıcı: "sadece BIST 100 yeterli").
+- [x] Alt menü: Özet · Varlıklar · ＋ · Kartlar · Piyasa; Sabit ödemeler Kartlar'ın üstündeki bağlantıdan.
+- [x] Canlı çekim tarayıcıda denendi (5 satır, kur 50,78), açık/koyu 393×852; 47 test. Düzeltilen: piyasa tutarları sağa yaslanmıyordu.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

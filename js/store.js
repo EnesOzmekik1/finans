@@ -6,7 +6,7 @@
   const KEY = 'ft.v2';
   const APP = 'finans';
 
-  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null } });
+  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null }, market: null });
 
   /** Puanlar: geçerliler, tarih başına bir (son yazılan), sıralı. */
   const cleanScores = (list) => (Array.isArray(list) ? list : []).map(calc.validateScore).filter((r) => r.ok)
@@ -29,6 +29,14 @@
     const s = raw.settings || {};
     if (Number(s.rate) > 1 && Number(s.rate) < 10000 && calc.isDate(s.rateDate)) {
       Object.assign(d.settings, { rate: Number(s.rate), rateDate: s.rateDate, rateSrc: s.rateSrc === 'manual' ? 'manual' : 'api' });
+    }
+    // Son çekilen piyasa fiyatları (yalnızca bilinen semboller ve sayılar)
+    const mk = raw.market;
+    if (mk && Array.isArray(mk.rows) && typeof mk.fetched === 'string') {
+      try {
+        const r = calc.parseMarket(Object.fromEntries(mk.rows.map((x) => [x && x.id, { Selling: x && x.price, Change: x && x.change }])));
+        d.market = { fetched: mk.fetched.slice(0, 30), updated: typeof mk.updated === 'string' ? mk.updated.slice(0, 16) : null, rows: r.rows };
+      } catch (e) { /* bozuk → yok say */ }
     }
     if (['light', 'dark', 'auto'].includes(s.theme)) d.settings.theme = s.theme;
     if (calc.isDate(s.lastBackup)) d.settings.lastBackup = s.lastBackup;

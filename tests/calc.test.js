@@ -253,3 +253,13 @@ test('validateScore', () => {
   assert.equal(c.validateScore({ date: '2025-01-01', value: 900 }).ok, false);
   assert.equal(c.validateScore({ date: 'x', value: 70.5 }).errors.length, 2);
 });
+
+test('parseMarket bilinen sembolleri alır, bozukları atlar', () => {
+  const r = c.parseMarket({ Update_Date: '2026-11-29 17:12:01', USD: { Selling: 50.78, Change: 0.2 }, EUR: { Selling: 0 },
+    GRA: { Selling: 5964.82, Change: 2.58 }, XU100: { Selling: 10977.01, Change: 'x' }, GBP: { Selling: 66 } });
+  assert.equal(r.updated, '2026-11-29 17:12');
+  assert.deepEqual(r.rows, [{ id: 'USD', price: 50.78, change: 0.2 }, { id: 'GRA', price: 5964.82, change: 2.58 }, { id: 'XU100', price: 10977.01, change: null }]);
+  assert.throws(() => c.parseMarket({ GBP: { Selling: 1 } }));
+  assert.throws(() => c.parseMarket(null));
+  assert.equal(c.parseMarket({ USD: { Selling: 1 } }).updated, null);
+});

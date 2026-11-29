@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Gizlilik: sayfa yalnızca kur sitesine (open.er-api.com, "Kuru güncelle" düğmesiyle) bağlanabilir; verileriniz hiçbir yere gönderilmez. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://open.er-api.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- Gizlilik: sayfa yalnızca kur/piyasa sitelerine (open.er-api.com, finans.truncgil.com) ve yalnızca düğmeye basınca bağlanır; verileriniz hiçbir yere gönderilmez. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://open.er-api.com https://finans.truncgil.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -58,6 +58,7 @@
 <!-- KARTLAR -->
 <section class="tab" id="tab-cards" data-tab="cards" hidden>
   <header class="large"><h1>Kartlar</h1></header>
+  <div class="group"><button class="cell" data-go="pays"><span>Sabit ödemeler</span><span class="val" id="pays-link"></span><span class="chev-r" aria-hidden="true">›</span></button></div>
   <div id="cards"></div>
   <h2 class="gh">Kredi puanı</h2>
   <div class="group pad">
@@ -73,7 +74,7 @@
 
 <!-- SABİT ÖDEMELER -->
 <section class="tab" id="tab-pays" data-tab="pays" hidden>
-  <header class="large"><h1>Sabit ödemeler</h1></header>
+  <header class="large"><h1>Sabit ödemeler</h1><button class="txt" data-go="cards">‹ Kartlar</button></header>
   <div class="hero">
     <p class="cap">Aylık toplam</p>
     <p class="big" id="p-total"></p>
@@ -85,6 +86,15 @@
   <div id="p-next"></div>
   <div id="pays"></div>
   <p class="foot">Ödediğinizde anahtarı açın; işaret her ay yeniden başlar.</p>
+</section>
+
+<!-- PİYASA -->
+<section class="tab" id="tab-market" data-tab="market" hidden>
+  <header class="large"><h1>Piyasa</h1></header>
+  <div class="group"><button class="cell link center" id="market-btn">Fiyatları güncelle</button></div>
+  <p class="foot" id="market-info"></p>
+  <div id="market"></div>
+  <p class="foot">Fiyatlar yalnızca düğmeye basınca finans.truncgil.com'dan alınır; verileriniz gönderilmez. Döviz ve altın satış fiyatıdır, % günlük değişimdir. Güncelleme dolar kurunu da yeniler.</p>
 </section>
 
 <!-- AYARLAR -->
@@ -125,7 +135,7 @@
   <button data-go="items"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M3.5 10.5h17M8 6V4.5h8V6"/></svg>Varlıklar</button>
   <button class="add" id="add" aria-label="Ekle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-go="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>Kartlar</button>
-  <button data-go="pays"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 14l2.5 2.5L16 12"/></svg>Sabit</button>
+  <button data-go="market"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 19.5h17"/><path d="M4 15l4.5-4.5 3.5 3.5L19.5 6.5"/><path d="M15 6.5h4.5V11"/></svg>Piyasa</button>
 </nav>
 
 <!-- EKLE / DÜZENLE PANELİ -->

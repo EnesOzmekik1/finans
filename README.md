@@ -2,7 +2,7 @@
 
 iPhone için kişisel **net servet (varlık/borç), kredi kartı (borç oranı, kredi puanı) ve aylık sabit ödeme** takip uygulaması. Saf HTML/CSS/JS ile yazıldı, harici kütüphane kullanmaz. Safari'de "Ana Ekrana Ekle" ile kurulur ve internetsiz çalışır.
 
-**Gizlilik:** Veriler yalnızca telefonun içinde (`localStorage`) saklanır. Sayfanın güvenlik kuralı (Content-Security-Policy) yalnızca kur sitesine (`open.er-api.com`) bağlanmaya izin verir; bu bağlantı yalnızca "Kuru güncelle" düğmesine basınca kurulur ve hiçbir kullanıcı verisi göndermez.
+**Gizlilik:** Veriler yalnızca telefonun içinde (`localStorage`) saklanır. Sayfanın güvenlik kuralı (Content-Security-Policy) yalnızca kur/piyasa sitelerine (`open.er-api.com`, `finans.truncgil.com`) bağlanmaya izin verir; bu bağlantı yalnızca "Kuru güncelle" / "Fiyatları güncelle" düğmesine basınca kurulur ve hiçbir kullanıcı verisi göndermez.
 
 ## iPhone'a kurulum
 1. Uygulamayı HTTPS bir adrese yükleyin (ör. GitHub Pages).
@@ -23,7 +23,8 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
   - Hesap kesim ve son ödeme günü; kesimden önce "şu kadar öde → %9 bildirilsin" önerisi; "bu ay ödendi" anahtarı ve ardışık zamanında ödeme sayısı; ortalama hesap yaşı.
   - Kredi puanı: ayda bir elle girilir (Credit Karma / banka), çizgi grafik.
 - **＋ paneli:** Varlık · Borç · Kart · Sabit seçimi, ₺/$ seçimi, sayısal klavye. Tutar `1.234,56`, `1.000` veya `12,5` biçiminde yazılabilir.
-- **Sabit:** aylık toplam, bu ay ödenen/kalan, sıradaki ödeme, ayın gününe göre liste, "bu ay ödendi" anahtarı (her ay sıfırlanır). 31 gibi günler kısa aylarda ayın son gününe kayar.
+- **Piyasa:** dolar, euro, gram altın, çeyrek altın ve BIST 100; "Fiyatları güncelle" ile anlık (satış fiyatı, günlük % değişim). Güncelleme dolar kurunu da yeniler.
+- **Sabit** (Kartlar sekmesinin üstünden): aylık toplam, bu ay ödenen/kalan, sıradaki ödeme, ayın gününe göre liste, "bu ay ödendi" anahtarı (her ay sıfırlanır). 31 gibi günler kısa aylarda ayın son gününe kayar.
 - **Ayarlar** (Özet'in sağ üstünden): dolar kuru (internetten veya elle), tema (Otomatik/Açık/Koyu), JSON yedek (iPhone paylaşım menüsüyle Dosyalar/iCloud/AirDrop), yedekten geri yükleme, örnek veri, tüm veriyi silme (geri alınabilir).
 - **iPhone uyumu:** güvenli alan boşlukları, en az 44pt dokunma alanları, ≥16px girdiler, karanlık mod.
 
@@ -45,7 +46,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 45 test, bağımlılık yok (Node 18+)
+node --test tests/        # 47 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

@@ -100,8 +100,9 @@
   function showTab(tab) {
     state.tab = tab;
     for (const s of document.querySelectorAll('.tab')) s.hidden = s.dataset.tab !== tab;
+    const hl = tab === 'pays' ? 'cards' : tab; // Sabit ödemeler Kartlar'ın altında
     for (const b of document.querySelectorAll('.tabbar [data-go]')) {
-      if (b.dataset.go === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      if (b.dataset.go === hl) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
     window.scrollTo(0, 0);
     if (tab === 'summary') drawCharts();
@@ -539,6 +540,39 @@
     setRate(calc.round2(r * 100) / 100, 'manual'); toast('Kur kaydedildi');
   });
 
+  // ---- PİYASA ----
+  const mName = (id) => calc.MARKET.find((m) => m.id === id);
+  function renderMarket() {
+    const mk = data.market;
+    $('market-info').textContent = mk ? `Son güncelleme: ${new Date(mk.fetched).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` +
+      (mk.updated ? ` · kaynak ${mk.updated.slice(8, 10)}.${mk.updated.slice(5, 7)} ${mk.updated.slice(11)}` : '') : 'Henüz fiyat alınmadı. Güncel fiyatlar için düğmeye basın.';
+    fill($('market'), mk ? h('div', { class: 'group' }, mk.rows.map((r) => {
+      const m = mName(r.id), idx = m.unit === 'puan';
+      const val = idx ? r.price.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : money.format(r.price);
+      return h('div', { class: 'cell mkt' },
+        h('span', { class: 'tx-main' }, h('b', {}, m.name), h('small', {}, idx ? 'Endeks' : r.id === 'USD' || r.id === 'EUR' ? '1 ' + (r.id === 'USD' ? '$' : '€') + ' satış' : 'Satış')),
+        h('span', { class: 'mv' }, h('b', {}, val),
+          r.change === null ? null : h('small', { class: r.change > 0 ? 'pos' : r.change < 0 ? 'neg' : '' }, (r.change > 0 ? '▲ %' : r.change < 0 ? '▼ %' : '%') + Math.abs(r.change).toLocaleString('tr-TR'))));
+    })) : null);
+  }
+  let mFetching = false;
+  async function fetchMarket() {
+    if (mFetching) return;
+    mFetching = true; $('market-btn').disabled = true; toast('Fiyatlar alınıyor…');
+    try {
+      const res = await fetch('https://finans.truncgil.com/v4/today.json', { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (!res.ok) throw new Error('Sunucu yanıt vermedi (' + res.status + ')');
+      const r = calc.parseMarket(await res.json());
+      data.market = { fetched: new Date().toISOString(), updated: r.updated, rows: r.rows };
+      const u = r.rows.find((x) => x.id === 'USD');
+      if (u) setRate(Math.round(u.price * 1e4) / 1e4, 'api'); else commit();
+      toast('Fiyatlar güncellendi');
+    } catch (err) {
+      toast('Fiyatlar alınamadı' + (navigator.onLine === false ? ': internet yok' : ': ' + err.message));
+    } finally { mFetching = false; $('market-btn').disabled = false; }
+  }
+  $('market-btn').addEventListener('click', fetchMarket);
+
   // ---- AYARLAR ----
   function renderSettings() {
     if (document.activeElement !== $('rate-in')) $('rate-in').value = rate() ? rate2(rate()) : '';
@@ -619,7 +653,8 @@
 
   // ---- render ----
   function render() {
-    applyTheme(); renderSummary(); renderItems(); renderCards(); renderPays(); renderSettings();
+    applyTheme(); renderSummary(); renderItems(); renderCards(); renderPays(); renderMarket(); renderSettings();
+    $('pays-link').textContent = data.payments.length ? `${fmt(calc.monthTotal(data.payments))} / ay` : '';
   }
   let raf;
   window.addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(redraw); });

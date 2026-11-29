@@ -202,6 +202,24 @@
     return { total, paid, left: round2(total - paid) };
   }
 
+  // ---- Piyasa (finans.truncgil.com/v4/today.json) ----
+  const MARKET = [
+    { id: 'USD', name: 'Dolar', unit: '₺' }, { id: 'EUR', name: 'Euro', unit: '₺' },
+    { id: 'GRA', name: 'Gram altın', unit: '₺' }, { id: 'CEYREKALTIN', name: 'Çeyrek altın', unit: '₺' },
+    { id: 'XU100', name: 'BIST 100', unit: 'puan' },
+  ];
+  /** Yanıttan satış fiyatı ve günlük % değişim; hiç geçerli satır yoksa Error. */
+  function parseMarket(json) {
+    const rows = [];
+    for (const m of MARKET) {
+      const x = json && json[m.id], price = x && Number(x.Selling), ch = x && Number(x.Change);
+      if (price > 0 && price < 1e9) rows.push({ id: m.id, price, change: Number.isFinite(ch) ? ch : null });
+    }
+    if (!rows.length) throw new Error('Piyasa yanıtı geçersiz');
+    const upd = json && typeof json.Update_Date === 'string' ? json.Update_Date.slice(0, 16) : '';
+    return { updated: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(upd) ? upd : null, rows };
+  }
+
   // ---- Kredi kartları ----
   const dayOk = (d) => Number.isInteger(d) && d >= 1 && d <= 31;
   /** Kart: ad, para birimi, limit, borç geçmişi (history), kesim/son ödeme günü, açılış tarihi, ödendi ayları. */
@@ -284,7 +302,7 @@
 
   const api = {
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
-    TYPES, typeInfo, typesOf, CURS, toTry, parseRate, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
+    TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
     validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };

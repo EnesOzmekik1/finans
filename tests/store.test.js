@@ -95,3 +95,10 @@ test('sanitize kartları, puanları ve kuru temizler', () => {
   assert.equal(d.settings.rate, null);
   assert.equal(S.sanitize({ settings: { rate: 40, rateDate: '2025-01-01', rateSrc: 'x' } }).settings.rateSrc, 'api');
 });
+
+test('sanitize piyasa kaydını temizler', () => {
+  const mk = { fetched: '2026-11-29T14:00:00Z', updated: '2026-11-29 17:12', rows: [{ id: 'USD', price: 50.7, change: 0.1 }, { id: 'KÖTÜ', price: 1 }, null] };
+  assert.deepEqual(S.sanitize({ market: mk }).market, { fetched: mk.fetched, updated: mk.updated, rows: [{ id: 'USD', price: 50.7, change: 0.1 }] });
+  assert.equal(S.sanitize({ market: { fetched: 'x', rows: [] } }).market, null);
+  assert.equal(S.defaults().market, null);
+});

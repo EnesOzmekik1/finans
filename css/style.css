@@ -223,3 +223,13 @@ button:disabled { opacity: .45; }
 .score-top .delta { margin: 0; }
 .score-in { margin-top: 12px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { background: #636366; } }
+/* v5: piyasa */
+.mkt { min-height: 58px; }
+.cell.mkt > .tx-main { flex: 1; }
+.mkt .tx-main b { font-weight: 600; }
+.mv { text-align: right; font-variant-numeric: tabular-nums; }
+.mv b { display: block; font-weight: 600; }
+.mv small { display: block; font-size: 13px; color: var(--label2); }
+.mv small.pos { color: var(--pos); } .mv small.neg { color: var(--neg); }
+#tab-cards > .group:first-of-type { margin-bottom: 6px; }
+#pays-link { margin-left: auto; color: var(--label2); font-size: 15px; }
