@@ -39,11 +39,11 @@
       ctx.fillText(msg, w / 2, h / 2);
     }
 
-    /** Halka grafik. slices: [{value, color}]; ortada centerText. */
-    api.drawPie = function (canvas, slices, centerText) {
+    /** Halka grafik. slices: [{value, color}]; ortada centerText; boşsa emptyMsg. */
+    api.drawPie = function (canvas, slices, centerText, emptyMsg) {
       const { ctx, w, h } = setup(canvas);
       const total = slices.reduce((a, s) => a + s.value, 0);
-      if (!total) return empty(ctx, w, h, 'Bu ay gider yok');
+      if (!total) return empty(ctx, w, h, emptyMsg || 'Veri yok');
       const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 2, lw = r * 0.24;
       let a = -Math.PI / 2;
       ctx.lineWidth = lw;
@@ -61,31 +61,33 @@
       }
     };
 
-    /** Gruplu çubuk. series: [{label, a, b}] — a=gelir, b=gider */
-    api.drawBars = function (canvas, series) {
+    /** Tek seri çubuk; negatif değerler sıfır çizgisinin altında kırmızı. series: [{label, v}] */
+    api.drawBars = function (canvas, series, emptyMsg) {
       const { ctx, w, h } = setup(canvas);
-      const max = Math.max(...series.flatMap((s) => [s.a, s.b]));
-      if (!max) return empty(ctx, w, h, 'Son 6 ayda kayıt yok');
-      const top = niceMax(max), padL = 36, padB = 20, padT = 6, ph = h - padB - padT, pw = w - padL;
+      const hi = Math.max(0, ...series.map((s) => s.v)), lo = Math.min(0, ...series.map((s) => s.v));
+      if (!hi && !lo) return empty(ctx, w, h, emptyMsg || 'Veri yok');
+      const top = hi ? niceMax(hi) : 0, bot = lo ? -niceMax(-lo) : 0, span = top - bot;
+      const padL = 40, padB = 20, padT = 6, ph = h - padB - padT, pw = w - padL;
+      const yOf = (v) => padT + ((top - v) / span) * ph;
       ctx.strokeStyle = css('--sep'); ctx.fillStyle = css('--label2'); ctx.lineWidth = 1;
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      for (let i = 0; i <= 2; i++) {
-        const y = Math.round(padT + ph - (ph * i) / 2) + 0.5;
+      for (const v of [...new Set([top, 0, bot])]) {
+        const y = Math.round(yOf(v)) + 0.5;
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w, y); ctx.stroke();
-        ctx.fillText(compact((top * i) / 2), padL - 6, y);
+        ctx.fillText((v < 0 ? '−' : '') + compact(Math.abs(v)), padL - 6, y);
       }
-      const gw = pw / series.length, bw = Math.min(12, gw * 0.28), rad = Math.min(3, bw / 2);
+      const gw = pw / series.length, bw = Math.min(14, gw * 0.55), rad = Math.min(3, bw / 2), y0 = yOf(0);
       series.forEach((s, i) => {
         const x = padL + gw * i + gw / 2;
-        [[s.a, css('--green'), -bw - 1], [s.b, css('--red'), 1]].forEach(([v, c, off]) => {
-          const bh = (v / top) * ph;
-          if (bh <= 0) return;
-          ctx.fillStyle = c; ctx.beginPath();
-          ctx.roundRect ? ctx.roundRect(x + off, padT + ph - bh, bw, bh, [rad, rad, 0, 0]) : ctx.rect(x + off, padT + ph - bh, bw, bh);
+        const bh = Math.abs(yOf(s.v) - y0);
+        if (bh > 0) {
+          ctx.fillStyle = s.v < 0 ? css('--red') : css('--accent'); ctx.beginPath();
+          const y = s.v < 0 ? y0 : y0 - bh, r = s.v < 0 ? [0, 0, rad, rad] : [rad, rad, 0, 0];
+          ctx.roundRect ? ctx.roundRect(x - bw / 2, y, bw, bh, r) : ctx.rect(x - bw / 2, y, bw, bh);
           ctx.fill();
-        });
+        }
         ctx.fillStyle = css('--label2'); ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.fillText(s.label, x, h - padB + 5);
+        if (series.length <= 6 || i % 2 === (series.length - 1) % 2) ctx.fillText(s.label, x, h - padB + 5);
       });
     };
   }

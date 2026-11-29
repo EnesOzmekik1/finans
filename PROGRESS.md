@@ -1,34 +1,36 @@
 # PROGRESS
 
-## Biten
-- [x] 1 Plan, ilerleme, wiki proje dosyaları
-- [x] 2 Mantık modülleri + testler (45 test)
-- [x] 3 PWA kabuğu: index.html (CSP), manifest, sw.js, ikonlar
-- [x] 4 iOS tarzı CSS (açık/koyu, safe-area)
-- [x] 5 app.js: sekmeler, ekleme paneli, kaydırarak silme + geri al, bütçe, kategori, ayarlar, CSV paylaş
-- [x] 6 393×852'de doğrulandı (açık/koyu, tüm sekmeler, akış testleri, service worker 13 dosyayı önbellekledi, konsol hatası yok)
-- [x] 7 README
+## v2 — Varlık takibi (2026-11-29)
+- [x] 1 `calc.js` yeniden: türler, değer kaydı (miktar × fiyat), aynı gün üzerine yazma, `valueAt`, `netWorthAt`, `monthlyNetWorth`, `byType`, `change`; sabit ödeme `monthTotal`, `dueDate` (31 → ay sonu), `upcoming`, `togglePaid`, `paidSummary`
+- [x] 2 `store.js`: `ft.v2` şeması, sanitize, JSON yedek (`toBackup` / `parseBackup`); `csv.js` ve testi silindi
+- [x] 3 Arayüz: Özet / Varlıklar / ＋ (Varlık · Borç · Sabit ödeme) / Sabit / Ayarlar; `charts.js` çubuk grafiği tek seri + negatif değer destekli
+- [x] 4 393×852 açık/koyu doğrulandı: tüm sekmeler, ekleme/güncelleme/silme+geri al, gerçek sola kaydırma, ödendi anahtarı, yedek dışa→içe gidiş dönüşü (DataTransfer ile), yanlış dosya reddi, service worker 12 dosyayı `finans-v2` önbelleğine aldı, konsol hatası yok
+- [x] 5 `sw.js` VERSION v2, README, yayın
 
 ## Sıradaki
-- Yayın: GitHub'a yükleme + GitHub Pages (kullanıcının GitHub girişi ve onayı gerekir), sonra iPhone'da "Ana Ekrana Ekle".
+- iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
+- Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
 
-## Doğrulamada bulunup düzeltilen hatalar
-1. `fill()` iç içe dizileri açmıyordu → günlük liste "[object …]" basıyordu.
-2. Boş çubuk grafikte yanlış mesaj.
-3. Gider kategorisi "Kira" yeşil çıkıyordu (yeşil = gelir) → palet sırası.
-4. Kaydırma katmanının kırmızısı köşelerden sızıyordu.
-5. Tutar alanı ortalanmıyordu → genişlik rakam sayısına göre.
-6. Bütçe çubuğu görünmüyordu (`span` → `display:block`).
-7. `1.000` 1 TL sayılıyordu → binlik ayraç desteği + test.
+## v2 doğrulamasında bulunup düzeltilen hatalar
+1. `form.name` formun adını döndürüyor, "Ad" alanını değil → tüm alanlar `form.elements` üzerinden (kod incelemesinde, çalıştırmadan önce).
+2. Araç rengi (#ff2d55) borç kırmızısıyla karışıyordu → camgöbeği #30b0c7.
+3. Varlık/ödeme alt satırları kesiliyordu → "güncelleme …" ve "Her ayın N. günü" kaldırıldı (gün ikonda).
+4. Değer geçmişi satırı iki satıra taşıyordu → miktar × fiyat alta küçük yazı.
+5. Düzenlemede tutar `48900` görünüyordu → `48.900` (parseAmount geri okuyabiliyor).
 
 ## Notlar
 - Node: `export PATH=/opt/homebrew/bin:$PATH`; testler `node --test tests/`.
-- CSP `form-action 'none'` doğrulamada işe yaradı: JS yüklenmeden gönderilen form, verileri URL'ye koyamadı.
+- Önizleme: scratchpad'de küçük Node statik sunucu + `.claude/launch.json` (iş sonunda silindi). Tarayıcı paneli gizliyken ekran görüntüsü 400×300 geliyor; yeniden `resize_window` gerekiyor.
 
-## Benchmark
+## Benchmark (v2)
 | Ölçü | Değer |
 |---|---|
-| Süre (kod başlangıç → bitiş) | 13:12 → 13:20 ≈ 8 dk |
-| Kod | ~1830 satır (js ~1000, test ~400, html/css ~430) |
-| Test | 45/45, ~0,12 sn |
-| Bulunan/düzeltilen hata | 7 (6'sı tarayıcı doğrulamasında, 1'i birim testte) |
+| Süre | 15:45 → 15:55 (saat) |
+| Kod | ~1430 satır (js+css+html+test; v1: ~1830) |
+| Test | 31/31, ~0,12 sn |
+| Bulunan/düzeltilen hata | 5 |
+| Kullanım (5 saatlik limit) | %9 → ~%27 |
+
+---
+## v1 — Gelir/gider (2026-11-27, kullanıcı istemedi, kaldırıldı)
+45 test, 7 hata düzeltildi; ayrıntı git geçmişinde (`fb75e24`).

@@ -1,10 +1,10 @@
 /* Service worker: uygulama dosyalarını önbelleğe alır, internetsiz açılmayı sağlar.
    Güncelleme yayınlarken VERSION'ı artırın; eski önbellek silinir. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'finans-' + VERSION;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/calc.js', 'js/csv.js', 'js/store.js', 'js/charts.js', 'js/app.js',
+  'js/calc.js', 'js/store.js', 'js/charts.js', 'js/app.js',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
 

@@ -2,7 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const c = require('../js/calc.js');
 
-const T = (o) => ({ id: o.id || c.makeId(), type: 'expense', amount: 10, category: 'food', date: '2025-03-10', note: '', ...o });
 
 test('round2 kayan nokta hatasını düzeltir', () => {
   assert.equal(c.round2(0.1 + 0.2), 0.3);
@@ -46,132 +45,127 @@ test('parseAmount Türkçe ve düz biçimleri okur', () => {
   assert.ok(Number.isNaN(c.parseAmount('-5')));
 });
 
-test('validateTx geçerli girdiyi normalize eder', () => {
-  const r = c.validateTx({ type: 'expense', amount: '12,345', category: 'food', date: '2025-03-01', note: '  market ' });
-  assert.ok(r.ok);
-  assert.equal(r.value.amount, 12.35);
-  assert.equal(r.value.note, 'market');
-  assert.ok(r.value.id);
+const item = (kind, type, hist, extra = {}) => c.validateItem({ kind, type, name: 'X', history: hist, ...extra }).value;
+const E = (date, value) => ({ date, value });
+
+test('ay yardımcıları: daysInMonth, monthEnd, isMonth', () => {
+  assert.equal(c.daysInMonth('2024-02'), 29);
+  assert.equal(c.daysInMonth('2025-02'), 28);
+  assert.equal(c.monthEnd('2025-04'), '2025-04-30');
+  assert.ok(c.isMonth('2025-12'));
+  assert.ok(!c.isMonth('2025-13'));
 });
 
-test('validateTx hataları toplar', () => {
-  const r = c.validateTx({ type: 'x', amount: 0, category: '', date: 'bad' });
-  assert.ok(!r.ok);
-  assert.equal(r.errors.length, 4);
-  assert.ok(!c.validateTx({ type: 'income', amount: -3, category: 'a', date: '2025-01-01' }).ok);
-  assert.ok(!c.validateTx(null).ok);
+test('validateEntry doğrudan değer ve miktar × fiyat', () => {
+  assert.deepEqual(c.validateEntry({ date: '2025-01-01', value: '1.500' }).value, { date: '2025-01-01', value: 1500 });
+  assert.deepEqual(c.validateEntry({ date: '2025-01-01', value: 0 }).value, { date: '2025-01-01', value: 0 });
+  const g = c.validateEntry({ date: '2025-01-01', qty: '10', price: '3.000', value: '5' }).value;
+  assert.deepEqual(g, { date: '2025-01-01', value: 30000, qty: 10, price: 3000 });
+  assert.equal(c.validateEntry({ date: '2025-01-01', qty: '2,5', price: '' }).ok, false);
+  assert.equal(c.validateEntry({ date: 'x', value: '-1' }).errors.length, 2);
+  assert.equal(c.validateEntry({ date: '2025-01-01', value: 2e12 }).ok, false);
 });
 
-test('add/update/remove değişmezdir', () => {
-  const a = T({ id: 'a' });
-  const l1 = [a];
-  const l2 = c.addTx(l1, T({ id: 'b' }));
-  assert.equal(l1.length, 1);
-  assert.equal(l2.length, 2);
-  const l3 = c.updateTx(l2, 'a', { amount: 99, id: 'zzz' });
-  assert.equal(l3[0].amount, 99);
-  assert.equal(l3[0].id, 'a');
-  assert.equal(l2[0].amount, 10);
-  assert.deepEqual(c.removeTx(l3, 'a').map((t) => t.id), ['b']);
-  assert.equal(c.removeTx(l3, 'yok').length, 2);
+test('upsertEntry aynı günü üzerine yazar, sıralı tutar', () => {
+  let h = [];
+  h = c.upsertEntry(h, E('2025-03-01', 10));
+  h = c.upsertEntry(h, E('2025-01-01', 5));
+  h = c.upsertEntry(h, E('2025-03-01', 20));
+  assert.deepEqual(h, [E('2025-01-01', 5), E('2025-03-01', 20)]);
 });
 
-test('summarize ay bazında gelir/gider/net ve kırılım', () => {
-  const txs = [
-    T({ type: 'income', amount: 5000, category: 'salary' }),
-    T({ amount: 0.1, category: 'food' }),
-    T({ amount: 0.2, category: 'food' }),
-    T({ amount: 100, category: 'rent' }),
-    T({ amount: 999, date: '2025-04-01' }),
+test('validateItem: tür/kind uyumu, ad, geçmiş', () => {
+  const ok = c.validateItem({ kind: 'asset', type: 'gold', name: '  Bilezik ', note: ' n ', history: [E('2025-02-01', 1), E('2025-01-01', 2), { date: 'bad', value: 1 }] });
+  assert.ok(ok.ok);
+  assert.equal(ok.value.name, 'Bilezik');
+  assert.equal(ok.value.note, 'n');
+  assert.deepEqual(ok.value.history.map((e) => e.date), ['2025-01-01', '2025-02-01']);
+  assert.equal(c.validateItem({ kind: 'debt', type: 'gold', name: 'a', history: [E('2025-01-01', 1)] }).ok, false);
+  const bad = c.validateItem({ kind: 'x', type: 'cash', name: ' ', history: [] });
+  assert.equal(bad.errors.length, 4);
+});
+
+test('valueAt ve netWorthAt borcu düşer', () => {
+  const a = item('asset', 'bank', [E('2025-01-10', 100), E('2025-02-10', 150)]);
+  const d = item('debt', 'loan', [E('2025-01-05', 40)]);
+  assert.equal(c.valueAt(a, '2025-01-01'), 0);
+  assert.equal(c.valueAt(a, '2025-01-10'), 100);
+  assert.equal(c.valueAt(a, '2025-02-09'), 100);
+  assert.equal(c.valueAt(a, '2025-12-31'), 150);
+  assert.deepEqual(c.netWorthAt([a, d], '2025-02-15'), { assets: 150, debts: 40, net: 110 });
+  assert.deepEqual(c.netWorthAt([], '2025-02-15'), { assets: 0, debts: 0, net: 0 });
+});
+
+test('monthlyNetWorth ay sonlarını kullanır', () => {
+  const a = item('asset', 'cash', [E('2025-01-31', 100), E('2025-02-01', 200), E('2025-03-31', 50)]);
+  const s = c.monthlyNetWorth([a], '2025-03', 4);
+  assert.deepEqual(s, [{ month: '2024-12', net: 0 }, { month: '2025-01', net: 100 }, { month: '2025-02', net: 200 }, { month: '2025-03', net: 50 }]);
+});
+
+test('byType borçları dışlar, payları hesaplar', () => {
+  const items = [
+    item('asset', 'gold', [E('2025-01-01', 300)]), item('asset', 'bank', [E('2025-01-01', 100)]),
+    item('asset', 'gold', [E('2025-01-01', 100)]), item('debt', 'card', [E('2025-01-01', 999)]),
+    item('asset', 'cash', [E('2025-01-01', 0)]),
   ];
-  const s = c.summarize(txs, '2025-03');
-  assert.equal(s.income, 5000);
-  assert.equal(s.expense, 100.3);
-  assert.equal(s.net, 4899.7);
-  assert.deepEqual(s.byCategory.map((x) => x.category), ['rent', 'food']);
-  assert.equal(s.byCategory[1].total, 0.3);
-  assert.ok(Math.abs(s.byCategory.reduce((a, x) => a + x.share, 0) - 1) < 1e-9);
+  const r = c.byType(items, '2025-01-02');
+  assert.deepEqual(r.map((x) => [x.type, x.total]), [['gold', 400], ['bank', 100]]);
+  assert.equal(r[0].share, 0.8);
 });
 
-test('summarize boş ay sıfır döner', () => {
-  const s = c.summarize([], '2025-01');
-  assert.deepEqual([s.income, s.expense, s.net, s.byCategory.length], [0, 0, 0, 0]);
+test('change: geçen ayın sonuna göre ₺ ve %', () => {
+  const a = item('asset', 'bank', [E('2025-01-15', 1000), E('2025-02-10', 1200)]);
+  const r = c.change([a], '2025-02-20');
+  assert.deepEqual(r, { now: 1200, prev: 1000, diff: 200, pct: 0.2, hasPrev: true });
+  const yeni = c.change([item('asset', 'bank', [E('2025-02-01', 5)])], '2025-02-20');
+  assert.equal(yeni.pct, null);
+  assert.equal(yeni.hasPrev, false);
+  const neg = c.change([item('debt', 'loan', [E('2025-01-01', 100), E('2025-02-01', 50)])], '2025-02-02');
+  assert.equal(neg.pct, 0.5); // -100 → -50: %50 iyileşme
 });
 
-test('monthlySeries eskiden yeniye n ay verir', () => {
-  const txs = [T({ date: '2025-01-05', amount: 5 }), T({ type: 'income', date: '2025-03-05', amount: 7 })];
-  const s = c.monthlySeries(txs, '2025-03', 3);
-  assert.deepEqual(s.map((x) => x.month), ['2025-01', '2025-02', '2025-03']);
-  assert.deepEqual(s.map((x) => x.expense), [5, 0, 0]);
-  assert.deepEqual(s.map((x) => x.income), [0, 0, 7]);
+const pay = (o) => c.validatePayment({ name: 'Kira', amount: 100, day: 5, ...o }).value;
+
+test('validatePayment', () => {
+  const p = c.validatePayment({ name: ' Kira ', amount: '12.000', day: '31', paid: ['2025-01', 'x', '2025-01'] });
+  assert.ok(p.ok);
+  assert.deepEqual([p.value.name, p.value.amount, p.value.day, p.value.paid], ['Kira', 12000, 31, ['2025-01']]);
+  assert.equal(c.validatePayment({ name: '', amount: 0, day: 32 }).errors.length, 3);
+  assert.equal(c.validatePayment({ name: 'a', amount: 1, day: 2.5 }).ok, false);
 });
 
-test('filterTx: ay, tür, kategori, aralık, tutar', () => {
-  const txs = [
-    T({ id: '1', date: '2025-03-01', amount: 10 }),
-    T({ id: '2', date: '2025-03-15', amount: 50, category: 'rent' }),
-    T({ id: '3', date: '2025-04-01', type: 'income', amount: 70, category: 'salary' }),
-  ];
-  const ids = (f) => c.filterTx(txs, f).map((t) => t.id);
-  assert.deepEqual(ids({}), ['1', '2', '3']);
-  assert.deepEqual(ids({ month: '2025-03' }), ['1', '2']);
-  assert.deepEqual(ids({ type: 'income' }), ['3']);
-  assert.deepEqual(ids({ category: 'rent' }), ['2']);
-  assert.deepEqual(ids({ from: '2025-03-10', to: '2025-03-31' }), ['2']);
-  assert.deepEqual(ids({ min: 20, max: 60 }), ['2']);
-  assert.deepEqual(ids({ min: '', max: '' }), ['1', '2', '3']);
+test('dueDate kısa aylarda son güne kayar', () => {
+  assert.equal(c.dueDate(pay({ day: 31 }), '2025-02'), '2025-02-28');
+  assert.equal(c.dueDate(pay({ day: 31 }), '2024-02'), '2024-02-29');
+  assert.equal(c.dueDate(pay({ day: 31 }), '2025-04'), '2025-04-30');
+  assert.equal(c.dueDate(pay({ day: 7 }), '2025-04'), '2025-04-07');
 });
 
-test('filterTx arama: not + kategori adı, Türkçe büyük/küçük harf', () => {
-  const cats = [{ id: 'food', name: 'Yiyecek' }, { id: 'rent', name: 'Kira' }];
-  const txs = [T({ id: '1', note: 'İstanbul market' }), T({ id: '2', category: 'rent', note: '' })];
-  assert.deepEqual(c.filterTx(txs, { q: 'istanbul' }, cats).map((t) => t.id), ['1']);
-  assert.deepEqual(c.filterTx(txs, { q: 'KİRA' }, cats).map((t) => t.id), ['2']);
-  assert.deepEqual(c.filterTx(txs, { q: 'yiyecek' }, cats).map((t) => t.id), ['1']);
-  assert.deepEqual(c.filterTx(txs, { q: 'yok' }, cats), []);
+test('togglePaid, isPaid, paidSummary, monthTotal', () => {
+  let p = pay({ amount: 100 });
+  p = c.togglePaid(p, '2025-03');
+  assert.ok(c.isPaid(p, '2025-03'));
+  assert.ok(!c.isPaid(p, '2025-04'));
+  const q = pay({ amount: 50.5 });
+  assert.equal(c.monthTotal([p, q]), 150.5);
+  assert.deepEqual(c.paidSummary([p, q], '2025-03'), { total: 150.5, paid: 100, left: 50.5 });
+  assert.ok(!c.isPaid(c.togglePaid(p, '2025-03'), '2025-03'));
 });
 
-test('sortTx girdiyi bozmaz, tarih ve tutara göre sıralar', () => {
-  const txs = [T({ id: 'a', date: '2025-01-02', amount: 5 }), T({ id: 'b', date: '2025-01-03', amount: 1 }), T({ id: 'c', date: '2025-01-01', amount: 9 })];
-  assert.deepEqual(c.sortTx(txs).map((t) => t.id), ['b', 'a', 'c']);
-  assert.deepEqual(c.sortTx(txs, 'date', 'asc').map((t) => t.id), ['c', 'a', 'b']);
-  assert.deepEqual(c.sortTx(txs, 'amount', 'desc').map((t) => t.id), ['c', 'a', 'b']);
-  assert.deepEqual(txs.map((t) => t.id), ['a', 'b', 'c']);
-});
-
-test('groupByDay ardışık günleri gruplar ve günlük net hesaplar', () => {
-  const txs = c.sortTx([
-    T({ id: 'a', date: '2025-03-02', amount: 0.1 }),
-    T({ id: 'b', date: '2025-03-02', amount: 0.2 }),
-    T({ id: 'c', date: '2025-03-01', type: 'income', amount: 100 }),
-    T({ id: 'd', date: '2025-03-01', amount: 40 }),
+test('upcoming: ödenmemiş bu ay (gecikmiş dahil), ödenmiş gelecek ay', () => {
+  const a = pay({ id: 'a', name: 'A', day: 3 });
+  const b = c.togglePaid(pay({ id: 'b', name: 'B', day: 10 }), '2025-03');
+  const d = pay({ id: 'd', name: 'D', day: 20 });
+  const u = c.upcoming([d, b, a], '2025-03-05');
+  assert.deepEqual(u.map((x) => [x.payment.id, x.date, x.days, x.overdue]), [
+    ['a', '2025-03-03', -2, true], ['d', '2025-03-20', 15, false], ['b', '2025-04-10', 36, false],
   ]);
-  const g = c.groupByDay(txs);
-  assert.deepEqual(g.map((x) => x.date), ['2025-03-02', '2025-03-01']);
-  assert.deepEqual(g.map((x) => x.net), [-0.3, 60]);
-  assert.deepEqual(g.map((x) => x.items.length), [2, 2]);
-  assert.deepEqual(c.groupByDay([]), []);
 });
 
-test('budgetStatus eşikleri', () => {
-  assert.equal(c.budgetStatus(10, 0).level, 'none');
-  assert.equal(c.budgetStatus(10, undefined).level, 'none');
-  assert.equal(c.budgetStatus(79, 100).level, 'ok');
-  assert.equal(c.budgetStatus(80, 100).level, 'warn');
-  assert.equal(c.budgetStatus(100, 100).level, 'warn');
-  assert.equal(c.budgetStatus(100.01, 100).level, 'over');
-  assert.equal(c.budgetStatus(130, 100).remaining, -30);
-});
-
-test('budgetReport sadece limitli kategoriler, en doluya göre', () => {
-  const txs = [T({ category: 'food', amount: 90 }), T({ category: 'rent', amount: 10 }), T({ category: 'fun', amount: 5 })];
-  const r = c.budgetReport(txs, '2025-03', { food: 100, rent: 100, fun: 0, empty: 50 });
-  assert.deepEqual(r.map((x) => x.category), ['food', 'rent', 'empty']);
-  assert.equal(r[0].level, 'warn');
-  assert.equal(r[2].spent, 0);
-});
-
-test('reassign kategori taşır', () => {
-  const r = c.reassign([T({ category: 'a' }), T({ category: 'b' })], 'a', 'z');
-  assert.deepEqual(r.map((t) => t.category), ['z', 'b']);
+test('liste işlemleri değişmez', () => {
+  const l = [{ id: 'a', v: 1 }];
+  const l2 = c.add(l, { id: 'b' });
+  assert.equal(l.length, 1);
+  assert.deepEqual(c.replace(l2, 'a', { v: 2 }), [{ v: 2, id: 'a' }, { id: 'b' }]);
+  assert.deepEqual(c.remove(l2, 'a'), [{ id: 'b' }]);
 });
