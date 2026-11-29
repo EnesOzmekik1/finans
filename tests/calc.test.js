@@ -496,3 +496,30 @@ test('kart dönemi ve "aktif tut" durumu', () => {
   assert.equal(c.keepStatus({ ...k, keep: false }, [], '2026-12-10'), null);
   assert.equal(c.validateExpense({ amount: 1, date: '2026-11-01' }).value.card, null);
 });
+
+test('abonelik: alan, özet, deneme uyarısı', () => {
+  const n = c.validatePayment({ name: 'Netflix', amount: 230, day: 5, sub: true, trial: '2026-12-01' }).value;
+  assert.deepEqual([n.sub, n.trial], [true, '2026-12-01']);
+  assert.equal('sub' in c.validatePayment({ name: 'Kira', amount: 1, day: 1 }).value, false);
+  assert.equal(c.validatePayment({ name: 'x', amount: 1, day: 1, sub: true, trial: 'yarın' }).ok, false);
+  const s = c.subsSummary([n, c.validatePayment({ name: 'Spotify', amount: 70, day: 9, sub: true }).value, c.validatePayment({ name: 'Kira', amount: 9000, day: 1 }).value], '2026-11-29');
+  assert.deepEqual([s.count, s.monthly, s.yearly, s.trials.length, s.trials[0].days], [2, 300, 3600, 1, 2]);
+});
+
+test('kategori limitleri', () => {
+  const ex = [c.validateExpense({ amount: 850, date: '2026-11-03', cat: 'food' }).value, c.validateExpense({ amount: 1200, date: '2026-11-04', cat: 'market' }).value];
+  const b = c.categoryBudgets(ex, '2026-11', 50, { food: 1000, market: 1000, fun: 500, bills: 0 });
+  assert.deepEqual(b.map((x) => [x.cat, x.level]), [['market', 'over'], ['food', 'warn'], ['fun', 'ok']]);
+  assert.equal(b[0].left, -200);
+});
+
+test('forecast: günlük harcanabilir ve ay sonu tahmini', () => {
+  const d = { incomes: [c.validateIncome({ name: 'Burs', amount: 30000, day: 1 }).value], extras: [],
+    expenses: [c.validateExpense({ amount: 3000, date: '2026-11-05', cat: 'market' }).value], payments: [c.validatePayment({ name: 'Kira', amount: 12000, day: 1 }).value], loans: [] };
+  const f = c.forecast(d, '2026-11-10', 50);
+  // kalan = 30000 − 12000 − 3000 = 15000; kalan gün = 21 (10 dahil)
+  assert.deepEqual([f.free, f.daysLeft, f.safeDaily, f.dailyAvg], [15000, 21, c.round2(15000 / 21), 300]);
+  assert.equal(f.projectedSpend, 9000);
+  assert.equal(f.projectedNet, 9000);
+  assert.equal(c.forecast({ ...d, expenses: [c.validateExpense({ amount: 40000, date: '2026-11-05' }).value] }, '2026-11-10', 50).safeDaily, 0);
+});

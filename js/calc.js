@@ -176,8 +176,11 @@
     const day = Number(r.day);
     if (!Number.isInteger(day) || day < 1 || day > 31) errors.push('Gün 1 ile 31 arasında olmalı');
     if (errors.length) return { ok: false, errors };
+    if (r.trial && !isDate(r.trial)) return { ok: false, errors: ['Deneme bitiş tarihi geçersiz'] };
     const paid = [...new Set((Array.isArray(r.paid) ? r.paid : []).filter(isMonth))].sort();
-    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, amount: round2(amount), day, note: String(r.note || '').trim().slice(0, 200), paid } };
+    const v = { id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, amount: round2(amount), day, note: String(r.note || '').trim().slice(0, 200), paid };
+    if (r.sub === true) { v.sub = true; v.trial = r.trial || null; }
+    return { ok: true, errors, value: v };
   }
 
   const monthTotal = (payments) => round2(payments.reduce((a, p) => a + p.amount, 0));
@@ -606,6 +609,40 @@
     return '﻿' + L.map((row) => row.map(q).join(';')).join('\r\n') + '\r\n';
   }
 
+  // ---- Abonelikler ----
+  /** Abonelik özeti ve 3 gün içinde biten denemeler. */
+  function subsSummary(payments, today) {
+    const subs = payments.filter((p) => p.sub);
+    const monthly = round2(subs.reduce((a, p) => a + p.amount, 0));
+    const trials = subs.filter((p) => p.trial).map((p) => ({ p, days: daysBetween(today, p.trial) })).filter((x) => x.days >= 0 && x.days <= 3);
+    return { count: subs.length, monthly, yearly: round2(monthly * 12), trials };
+  }
+
+  // ---- Kategori limitleri ----
+  /** limits: {kategori: aylık ₺}. level: ok (<%80), warn (%80–100), over (>%100). */
+  function categoryBudgets(expenses, month, rate, limits) {
+    const spent = new Map(monthExpenses(expenses, month, rate).cats.map((c) => [c.cat, c.total]));
+    return Object.entries(limits || {}).filter(([, l]) => l > 0).map(([cat, limit]) => {
+      const s = spent.get(cat) || 0, ratio = s / limit;
+      return { cat, limit, spent: s, ratio, left: round2(limit - s), level: ratio > 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok' };
+    }).sort((a, b) => b.ratio - a.ratio);
+  }
+
+  // ---- Ay sonu tahmini ("bugün ne kadar harcayabilirim") ----
+  /**
+   * Bu ay: beklenen gelir − sabit ödemeler − kredi taksitleri − şimdiye kadarki harcama = kalan;
+   * kalan / kalan gün (bugün dahil) = günlük harcanabilir. Ortalama günlük harcamayla ay sonu neti tahmin edilir.
+   */
+  function forecast(d, today, rate) {
+    const m = monthKey(today), dim = daysInMonth(m), day = Number(today.slice(8)), left = dim - day + 1;
+    const r = monthReport(d, m, rate, m);
+    const spent = r.expenses, avg = spent / day;
+    const free = round2(r.income - r.fixed - r.loanTotal - spent);
+    return { income: r.income, committed: round2(r.fixed + r.loanTotal), spent, daysLeft: left, dailyAvg: round2(avg),
+      safeDaily: left > 0 ? round2(Math.max(0, free) / left) : 0, free,
+      projectedSpend: round2(spent + avg * (dim - day)), projectedNet: round2(r.income - r.fixed - r.loanTotal - (spent + avg * (dim - day))) };
+  }
+
   // ---- Takvim (.ics) ----
   const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => '\\' + m).replace(/\r?\n/g, ' ');
   const ymd = (d) => d.replace(/-/g, '');
@@ -666,7 +703,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, subsSummary, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

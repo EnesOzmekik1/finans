@@ -63,6 +63,12 @@
 - [x] `cycleOf`, `cycleSpend`, `keepStatus` (ok / none / urgent ≤7 gün); kart `keep`, harcama `card`. Kart satırında dönem harcaması ve "＋ Harcama", Özet uyarısı, ekstre yüklemede kart seçimi, takvimde kesim−5 gün hatırlatması.
 - [x] Tarayıcıda denendi (Discover kesime 3 gün: uyarı → harcama ekleyince kalktı); 72 test. Düzeltilen: ek gelir kaydına harcamanın `card` alanı sızıyordu.
 
+## v14 — YARIM KALDI (2026-11-29, kullanıcı "duraklat" dedi)
+- [x] Araştırma (arama özeti): Rocket Money/Copilot abonelik takibi, Simplifi nakit akışı tahmini, BudgetCat7/YNAB kategori limiti, BudgetAlly deneme bitiş uyarısı.
+- [x] calc + testler (75/75): `subsSummary` (abonelik, deneme ≤3 gün), `categoryBudgets` (ok/warn ≥%80/over), `forecast` (günlük harcanabilir, ay sonu tahmini); sabit ödemeye `sub`, `trial`.
+- [ ] Sırada (arayüz): store `settings.limits` temizliği; Bütçe'de "Bugün ne kadar harcayabilirim" + ay sonu tahmini kartı (`#fc`), kategori limitleri listesi (`#limits`), Sabit'te abonelik özeti (`#subs`); sabit ödeme formunda "Abonelik" anahtarı + "Deneme bitişi"; Özet uyarıları (limit %80/aşım, deneme bitiyor). Sonra tarayıcı doğrulama, sw v14, yayın.
+- Bu kısım commit edildi ama yayınlanmadı (push yok).
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
