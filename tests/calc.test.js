@@ -443,3 +443,36 @@ test('monthReport: gelir, gider (harcama + sabit + taksit), net, tasarruf', () =
   assert.ok(csv.includes('Harcama;Market;-2000'));
   assert.ok(csv.includes('Toplam;Net;2500'));
 });
+
+test('kart faizi isteğe bağlı', () => {
+  assert.equal(card({}).rate, null);
+  assert.equal(card({ rate: '4,25' }).rate, 4.25);
+  assert.equal(c.validateCard({ name: 'a', limit: 1, closeDay: 1, dueDay: 1, rate: 30, history: [E('2026-01-01', 0)] }).ok, false);
+});
+
+test('payoffPlan: faizsiz basit, sıra ve ilk ay ödemeleri', () => {
+  const p = c.payoffPlan([{ id: 'a', name: 'A', balance: 1000, rate: 0 }, { id: 'b', name: 'B', balance: 500, rate: 0 }], 500, 'snowball');
+  assert.ok(p.ok);
+  assert.equal(p.interest, 0);
+  assert.equal(p.months, 3);
+  assert.deepEqual(p.order.map((x) => [x.id, x.month]), [['b', 2], ['a', 3]]); // ilk ay A'ya asgari %1 gider
+  const f = Object.fromEntries(p.first.map((x) => [x.id, x.pay]));
+  assert.equal(c.round2(f.a + f.b), 500);
+  assert.deepEqual([f.a, f.b], [10, 490]); // küçük borç önce, diğerine asgari
+});
+
+test('payoffPlan: avalanche yüksek faizi önce kapatır ve daha az faiz öder', () => {
+  const ds = [{ id: 'lo', name: 'Düşük', balance: 3000, rate: 1 }, { id: 'hi', name: 'Yüksek', balance: 5000, rate: 4 }];
+  const av = c.payoffPlan(ds, 1000, 'avalanche'), sn = c.payoffPlan(ds, 1000, 'snowball');
+  assert.equal(av.order[0].id, 'hi');
+  assert.equal(sn.order[0].id, 'lo');
+  assert.ok(av.interest < sn.interest);
+  assert.ok(av.months > 0 && av.months < 20);
+});
+
+test('payoffPlan: bütçe asgariyi karşılamıyorsa ok=false ve gereken tutar', () => {
+  const p = c.payoffPlan([{ id: 'a', name: 'A', balance: 10000, rate: 5 }], 300, 'avalanche');
+  assert.equal(p.ok, false);
+  assert.equal(p.need, 630); // faiz 500 + yeni bakiyenin %1'i 105 → yuvarlanmış
+  assert.deepEqual(c.payoffPlan([{ id: 'a', balance: 0 }], 100, 'avalanche').months, 0);
+});

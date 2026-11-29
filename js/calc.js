@@ -235,6 +235,8 @@
     if (!dayOk(closeDay)) errors.push('Hesap kesim günü 1–31 olmalı');
     if (!dayOk(dueDay)) errors.push('Son ödeme günü 1–31 olmalı');
     if (r.opened && !isDate(r.opened)) errors.push('Açılış tarihi geçersiz');
+    const rate = blank(r.rate) ? null : parseAmount(r.rate);
+    if (rate !== null && !(rate >= 0 && rate <= 20)) errors.push('Aylık faiz 0–20 arasında olmalı');
     let history = [];
     for (const e of Array.isArray(r.history) ? r.history : []) {
       const v = validateEntry({ date: e && e.date, value: e && e.value });
@@ -245,7 +247,7 @@
     const paid = [...new Set((Array.isArray(r.paid) ? r.paid : []).filter(isMonth))].sort();
     return { ok: true, errors, value: {
       id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, cur: r.cur === 'USD' ? 'USD' : 'TRY', limit: round2(limit),
-      closeDay, dueDay, opened: r.opened || null, note: String(r.note || '').trim().slice(0, 200), history, paid,
+      closeDay, dueDay, opened: r.opened || null, rate: rate === null ? null : Math.round(rate * 1e4) / 1e4, note: String(r.note || '').trim().slice(0, 200), history, paid,
     } };
   }
   /** Kartı net servet hesabı için borç kalemine çevirir. */
@@ -284,6 +286,37 @@
   function avgAgeYears(cards, today) {
     const ds = cards.filter((c) => c.opened && c.opened <= today).map((c) => daysBetween(c.opened, today));
     return ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length / 365.25 : null;
+  }
+
+  /**
+   * Borç kapatma planı (aynı para birimindeki kartlar). debts: [{id, name, balance, rate(aylık %)}].
+   * Her ay: faiz eklenir → her karta asgari (faiz + bakiyenin %1'i) → kalan bütçe sıradaki hedefe.
+   * method: 'avalanche' (yüksek faiz önce) | 'snowball' (küçük borç önce).
+   */
+  function payoffPlan(debts, budget, method) {
+    const ds = debts.filter((d) => d.balance > 0).map((d) => ({ ...d, bal: d.balance, r: (d.rate || 0) / 100, done: null }));
+    if (!ds.length) return { ok: true, months: 0, interest: 0, order: [], first: [] };
+    const minOf = (d) => Math.min(d.bal, d.bal * d.r + d.bal * 0.01);
+    let interest = 0, month = 0, first = null;
+    const rank = (a, b) => (method === 'snowball' ? a.bal - b.bal || b.r - a.r : b.r - a.r || a.bal - b.bal);
+    while (ds.some((d) => d.bal > 0.005) && month < 600) {
+      month++;
+      const pays = new Map();
+      for (const d of ds) if (d.bal > 0) { const i = d.bal * d.r; d.bal += i; interest += i; }
+      const live = ds.filter((d) => d.bal > 0.005);
+      const need = live.reduce((a, d) => a + minOf(d), 0);
+      if (budget + 1e-9 < need) return { ok: false, need: round2(need), months: null, interest: null, order: [], first: [] };
+      let extra = budget;
+      for (const d of live) { const m = minOf(d); d.bal -= m; extra -= m; pays.set(d.id, m); }
+      for (const d of live.sort(rank)) {
+        if (extra <= 0) break;
+        const p = Math.min(extra, d.bal); d.bal -= p; extra -= p; pays.set(d.id, (pays.get(d.id) || 0) + p);
+      }
+      for (const d of ds) if (d.done === null && d.bal <= 0.005) { d.bal = 0; d.done = month; }
+      if (!first) first = ds.map((d) => ({ id: d.id, pay: round2(pays.get(d.id) || 0) }));
+    }
+    if (month >= 600) return { ok: false, need: null, months: null, interest: null, order: [], first: [] };
+    return { ok: true, months: month, interest: round2(interest), order: [...ds].sort((a, b) => a.done - b.done).map((d) => ({ id: d.id, name: d.name, month: d.done })), first };
   }
 
   // ---- Kredi puanı (elle girilir) ----
@@ -613,7 +646,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    buildICS, monthlyRule, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

@@ -402,6 +402,55 @@
   }
   const delGoal = (id) => { const g = data.goals.find((x) => x.id === id); if (g) change(`"${g.name}" silindi`, () => { data.goals = calc.remove(data.goals, id); }); };
 
+  // ---- BORÇ KAPATMA PLANI ----
+  function renderPayoff() {
+    const t = today(), secs = [];
+    for (const cur of ['USD', 'TRY']) {
+      const debts = data.cards.filter((c) => c.cur === cur && calc.valueAt(c, t) > 0).map((c) => ({ id: c.id, name: c.name, balance: calc.valueAt(c, t), rate: c.rate || 0 }));
+      if (!debts.length) continue;
+      const set = (data.settings.payoff || {})[cur] || { budget: 0, method: 'avalanche' };
+      const inp = h('input', { inputmode: 'decimal', placeholder: cur === 'USD' ? 'Örn. 500' : 'Örn. 10.000', value: set.budget ? input(set.budget) : '', autocomplete: 'off' });
+      inp.addEventListener('change', () => {
+        const v = calc.parseAmount(inp.value);
+        data.settings.payoff = { ...(data.settings.payoff || {}), [cur]: { budget: v > 0 ? v : 0, method: set.method } };
+        if (!(v > 0)) delete data.settings.payoff[cur];
+        commit();
+      });
+      const seg = h('div', { class: 'seg' }, h('button', { type: 'button', 'data-v': 'avalanche' }, 'Yüksek faiz önce'), h('button', { type: 'button', 'data-v': 'snowball' }, 'Küçük borç önce'));
+      setSeg(seg, set.method);
+      seg.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        data.settings.payoff = { ...(data.settings.payoff || {}), [cur]: { budget: set.budget, method: b.dataset.v } }; commit();
+      });
+      const total = debts.reduce((a, d) => a + d.balance, 0), noRate = debts.filter((d) => !d.rate).length;
+      let res = null;
+      if (set.budget > 0) {
+        const p = calc.payoffPlan(debts, set.budget, set.method);
+        const nm = (id) => debts.find((d) => d.id === id).name;
+        res = !p.ok
+          ? h('div', { class: 'group pad pay-warn' }, h('b', {}, p.need ? `Bu bütçe faizi karşılamıyor` : 'Bu bütçeyle borç kapanmıyor'),
+            h('small', {}, p.need ? `Borç büyümesin diye ayda en az ${fmtC0(Math.ceil(p.need), cur)} ödemelisiniz (faiz + bakiyenin %1'i).` : 'Aylık tutarı artırın.'))
+          : [h('div', { class: 'hero-card payoff-card' },
+              h('p', { class: 'cap' }, 'Borçsuz kalma'), h('p', { class: 'big' }, `${p.months} ay`),
+              h('p', { class: 'delta' }, dateLabel(calc.addMonths(t, p.months))),
+              h('div', { class: 'pair' }, h('div', {}, h('span', { class: 'cap' }, 'Toplam faiz'), h('b', { class: 'amtx' }, fmtC0(p.interest, cur))),
+                h('div', {}, h('span', { class: 'cap' }, 'Toplam ödeme'), h('b', { class: 'amtx' }, fmtC0(total + p.interest, cur))))),
+            h('h3', { class: 'day' }, h('span', {}, 'Bu ay şöyle öde'), h('span', {}, fmtC0(set.budget, cur))),
+            h('div', { class: 'group' }, p.first.filter((x) => x.pay > 0).sort((a, b) => b.pay - a.pay).map((x, i) => h('div', { class: 'cell ms' },
+              h('span', { class: 'mico sm', style: { background: i === 0 ? 'var(--accent)' : '#8e8e93' } }, String(i + 1)),
+              h('span', { class: 'tx-main' }, nm(x.id), h('small', {}, i === 0 ? 'Hedef kart: fazlası buraya' : 'Asgari (faiz + %1)')), h('b', { class: 'amtx' }, fmtC0(Math.round(x.pay), cur))))),
+            h('h3', { class: 'day' }, h('span', {}, 'Kapanma sırası'), h('span', {}, '')),
+            h('div', { class: 'group' }, p.order.map((o) => h('div', { class: 'cell ms' }, h('span', { class: 'tx-main' }, o.name), h('b', {}, `${o.month}. ay · ${shortDate(calc.addMonths(t, o.month))} ${calc.addMonths(t, o.month).slice(2, 4)}`))))];
+      }
+      secs.push(h('h2', { class: 'gh' }, `Borç kapatma planı (${cur === 'USD' ? '$' : '₺'})`),
+        h('div', { class: 'group' }, h('label', { class: 'cell' }, h('span', {}, `Ayda ödeyebileceğim (${cur === 'USD' ? '$' : '₺'})`), inp), h('div', { class: 'cell' }, seg)),
+        h('p', { class: 'foot' }, `Toplam kart borcu ${fmtC0(total, cur)}. ` + (noRate ? `${noRate} kartta faiz girilmedi (0 sayıldı); karta dokunup faizi ekleyin. ` : '') +
+          'Her ay tüm kartlara asgari (faiz + %1) ödenir, kalanı sıradaki karta gider. Yeni harcama yapılmadığı varsayılır.'),
+        res);
+    }
+    fill($('payoff'), secs);
+  }
+
   // ---- KREDİLER ----
   function renderLoans() {
     const t = today();
@@ -736,6 +785,8 @@
     show('[data-for="item"]', !pay && !goal);
     show('[data-for="pay"]', pay);
     show('[data-for="card"]', card);
+    $('rate-lbl').textContent = state.cur === 'USD' ? 'Yıllık faiz (APR %)' : 'Aylık faiz (%)';
+    F.crate.placeholder = state.cur === 'USD' ? 'Örn. 24,99' : 'Örn. 4,25';
     sheet.querySelector('[data-for="qty"] + [data-for="qty"] span').textContent = `Birim fiyat (${state.cur === 'USD' ? '$' : '₺'})`;
     F.name.placeholder = inc ? 'Örn. Burs' : goal ? 'Örn. Ev peşinatı' : pay ? 'Örn. Kira' : card ? 'Örn. Chase Freedom' : k === 'debt' ? 'Örn. Konut kredisi' : { gold: 'Örn. Gram altın', fx: 'Örn. Dolar', stock: 'Örn. Endeks fonu', crypto: 'Örn. Bitcoin', estate: 'Örn. Ev', vehicle: 'Örn. Araba', receivable: "Örn. Ahmet'in borcu" }[state.type] || 'Örn. Vadesiz hesap';
     $('s-hint').textContent = qtyMode() ? 'Miktar ve birim fiyat girerseniz değer otomatik hesaplanır. Fiyatı güncel piyasadan siz girin.'
@@ -770,6 +821,7 @@
     F.day.value = (kind === 'pay' || kind === 'inc') && rec ? String(rec.day) : '';
     const cd = kind === 'card' && rec;
     F.limit.value = cd ? input(rec.limit) : '';
+    F.crate.value = cd && rec.rate != null ? input(rec.cur === 'USD' ? Math.round(rec.rate * 12 * 100) / 100 : rec.rate) : '';
     F.avail.value = cd ? input(calc.round2(Math.max(0, rec.limit - calc.lastEntry(rec).value))) : '';
     F.closeDay.value = cd ? String(rec.closeDay) : '';
     F.dueDay.value = cd ? String(rec.dueDay) : '';
@@ -830,6 +882,12 @@
     ({ pay: delPay, card: delCard, exp: delExp, goal: delGoal, inc: delInc, xinc: delXinc }[ed.kind] || delItem)(ed.id);
   });
 
+  /** Formdaki faizi aylık %'ye çevirir (ABD kartında APR / 12); boşsa null. */
+  function cardRate() {
+    const raw = F.crate.value.trim(); if (!raw) return null;
+    const v = calc.parseAmount(raw);
+    return Number.isFinite(v) ? (state.cur === 'USD' ? Math.round((v / 12) * 1e4) / 1e4 : v) : raw;
+  }
   /** Yeni değer kaydını geçmişe ekler; değer aynıysa geçmiş değişmez. {history, same} */
   function withEntry(old, en) {
     const last = old && calc.lastEntry(old);
@@ -892,7 +950,7 @@
     if (state.kind === 'card') {
       const old = ed && data.cards.find((x) => x.id === ed.id), w = withEntry(old, en.value);
       const v = calc.validateCard({ id: ed && ed.id, name: F.name.value, cur: state.cur, limit: F.limit.value, closeDay: F.closeDay.value.trim(), dueDay: F.dueDay.value.trim(),
-        opened: F.opened.value || null, note: F.note.value, history: w.history, paid: old ? old.paid : [] });
+        opened: F.opened.value || null, rate: cardRate(), note: F.note.value, history: w.history, paid: old ? old.paid : [] });
       if (!v.ok) return err(v);
       data.cards = ed ? calc.replace(data.cards, ed.id, v.value) : calc.add(data.cards, v.value);
       hideDialogs(); commit(); toast(ed ? (w.same ? 'Değişiklik kaydedildi' : 'Borç güncellendi') : 'Kart eklendi');
@@ -1066,9 +1124,9 @@
     const items = raw.map(calc.validateItem).filter((r) => r.ok).map((r) => r.value);
     const paidMonths = (n) => Array.from({ length: n }, (_, i) => calc.shiftMonth(cur, -i - 1));
     const cards = [
-      { name: 'Chase Freedom', cur: 'USD', limit: 5000, closeDay: 3, dueDay: 28, opened: '2021-06-01', history: series((i) => ({ value: 1800 - i * 100 })), paid: paidMonths(10) },
-      { name: 'Discover it', cur: 'USD', limit: 3000, closeDay: 12, dueDay: 7, opened: '2023-02-15', history: series((i) => ({ value: 400 + (i % 3) * 120 })), paid: [cur, ...paidMonths(11)] },
-      { name: 'Bonus Kart', cur: 'TRY', limit: 60000, closeDay: 20, dueDay: 30, opened: '2019-09-01', history: series((i) => ({ value: 12000 + i * 900 })), paid: paidMonths(6) },
+      { name: 'Chase Freedom', cur: 'USD', rate: 2.0825, limit: 5000, closeDay: 3, dueDay: 28, opened: '2021-06-01', history: series((i) => ({ value: 1800 - i * 100 })), paid: paidMonths(10) },
+      { name: 'Discover it', cur: 'USD', rate: 1.9158, limit: 3000, closeDay: 12, dueDay: 7, opened: '2023-02-15', history: series((i) => ({ value: 400 + (i % 3) * 120 })), paid: [cur, ...paidMonths(11)] },
+      { name: 'Bonus Kart', cur: 'TRY', rate: 4.25, limit: 60000, closeDay: 20, dueDay: 30, opened: '2019-09-01', history: series((i) => ({ value: 12000 + i * 900 })), paid: paidMonths(6) },
     ].map(calc.validateCard).filter((r) => r.ok).map((r) => r.value);
     const scores = dates.map((date, i) => ({ date, value: 690 + i * 5 - (i === 4 ? 12 : 0) }));
     const loans = [calc.validateLoan({ name: 'Taşıt kredisi', type: 'tasit', bank: 'Örnek Bank', principal: 300000, rate: 2.89, months: 36, kkdf: 15, bsmv: 15, first: calc.shiftMonth(cur, -10) + '-10' }).value];
@@ -1101,7 +1159,7 @@
   function render() {
     document.body.classList.toggle('hide-amt', data.settings.hide);
     $('eye').setAttribute('aria-label', data.settings.hide ? 'Tutarları göster' : 'Tutarları gizle');
-    applyTheme(); renderSummary(); renderMonthSum(); renderGoals(); renderItems(); renderCards(); renderLoans(); renderPays(); renderExps(); renderMarket(); renderSettings();
+    applyTheme(); renderSummary(); renderMonthSum(); renderGoals(); renderItems(); renderCards(); renderPayoff(); renderLoans(); renderPays(); renderExps(); renderMarket(); renderSettings();
     if (state.tab === 'loan' && state.loan) renderLoanPage();
 
   }

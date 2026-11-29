@@ -67,6 +67,7 @@
     <button class="cell" id="open-calc"><span>Kredi hesapla ve karşılaştır</span><span class="chev-r" aria-hidden="true">›</span></button>
   </div>
   <div id="cards"></div>
+  <div id="payoff"></div>
   <div id="loans"></div>
   <h2 class="gh">Kredi puanı</h2>
   <div class="group pad">
@@ -211,6 +212,7 @@
       <label class="cell" data-for="qty"><span>Birim fiyat (₺)</span><input name="price" inputmode="decimal" placeholder="İsteğe bağlı" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Limit</span><input name="limit" inputmode="decimal" placeholder="Örn. 5.000" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Kullanılabilir limit</span><input name="avail" inputmode="decimal" placeholder="İsteğe bağlı" autocomplete="off"></label>
+      <label class="cell" data-for="card"><span id="rate-lbl">Faiz (%)</span><input name="crate" inputmode="decimal" placeholder="İsteğe bağlı" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Hesap kesim günü</span><input name="closeDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Son ödeme günü</span><input name="dueDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>

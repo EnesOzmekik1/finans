@@ -55,6 +55,10 @@
 - [x] Alt menü: Özet · Varlıklar · ＋ · Kartlar · Bütçe (Piyasa Özet şeridinden). ＋ seçimine Düzenli gelir / Ek gelir.
 - [x] Tarayıcıda denendi: ek/düzenli gelir ekleme, rapor paylaşımı (sahte share), ay geçişi, açık/koyu; 66 test. Düzeltilen: "%-20" metni, gider tutarları hizası, geçmiş ayda alınmamış gelirin sayılması, aşırı oran metni.
 
+## v12 — Borç kapatma planı (2026-11-29)
+- [x] `payoffPlan`: aylık faiz → her karta asgari (faiz + %1) → kalan bütçe sıradaki hedefe; avalanche / snowball; yetersiz bütçede gereken tutar. Kart faizi (ABD APR/12, TR aylık) isteğe bağlı; ayarlar para birimi başına saklanır.
+- [x] Tarayıcıda denendi ($1.340, $600/ay → 3 ay, $45 faiz; APR dönüşümü); 71 test. Düzeltilen: test beklentisi (asgari ödeme unutulmuştu), gereksiz firstMin satırı, yukarı yuvarlamadan $601 toplamı.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

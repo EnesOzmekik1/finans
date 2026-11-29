@@ -407,3 +407,11 @@ header.large .txt { white-space: nowrap; flex: none; }
 .swipe.inc.paid .amt { text-decoration: none; color: var(--pos); }
 .swipe.inc.paid .tx-main small { color: var(--pos); }
 .cell.ms > .tx-main { flex: 1; }
+
+/* v12: borç kapatma planı */
+.payoff-card { margin-top: 12px; background: linear-gradient(135deg, #30d158, #0a84ff 120%); box-shadow: 0 12px 30px -12px rgba(48, 209, 88, .5); }
+.pay-warn { margin-top: 12px; border-left: 4px solid var(--orange); }
+.pay-warn small { display: block; color: var(--label2); font-size: 14px; margin-top: 4px; }
+#payoff .seg { width: 100%; }
+#payoff .cell input { flex: 1; min-width: 0; border: 0; background: none; text-align: right; font-size: 17px; color: var(--label); padding: 0; }
+#payoff .cell input:focus { outline: 0; }

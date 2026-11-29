@@ -13,7 +13,7 @@ const fake = (init = {}, fail = false) => {
 };
 const IT = { id: 'i1', kind: 'asset', type: 'gold', cur: 'TRY', name: 'Altın', note: '', history: [{ date: '2025-01-01', value: 30000, qty: 10, price: 3000 }] };
 const PY = { id: 'p1', name: 'Kira', amount: 12000, day: 5, note: '', paid: ['2025-01'] };
-const CD = { id: 'c1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, opened: '2020-01-01', note: '', history: [{ date: '2025-01-01', value: 400 }], paid: ['2025-01'] };
+const CD = { id: 'c1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, opened: '2020-01-01', rate: null, note: '', history: [{ date: '2025-01-01', value: 400 }], paid: ['2025-01'] };
 const SC = { date: '2025-01-01', value: 742 };
 
 test('boş depo varsayılanları verir; anahtar ft.v2', () => {
@@ -126,4 +126,10 @@ test('gelirler gidiş dönüşü', () => {
   assert.deepEqual([d.incomes, d.extras], [[IN], [XT]]);
   const r = S.parseBackup(S.toBackup(d, '2026-11-29'));
   assert.deepEqual([r.incomes, r.extras, r.dropped], [[IN], [XT], 0]);
+});
+
+test('borç planı ayarları temizlenir', () => {
+  const d = S.sanitize({ settings: { payoff: { USD: { budget: 800, method: 'snowball' }, TRY: { budget: -5 }, EUR: { budget: 1 } } } });
+  assert.deepEqual(d.settings.payoff, { USD: { budget: 800, method: 'snowball' } });
+  assert.equal(S.defaults().settings.payoff, undefined);
 });

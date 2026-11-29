@@ -45,6 +45,14 @@
     }
     if (['light', 'dark', 'auto'].includes(s.theme)) d.settings.theme = s.theme;
     d.settings.hide = s.hide === true;
+    // Borç kapatma planı ayarları: para birimi başına aylık bütçe ve yöntem
+    if (s.payoff && typeof s.payoff === 'object') {
+      d.settings.payoff = {};
+      for (const cur of ['USD', 'TRY']) {
+        const p = s.payoff[cur];
+        if (p && Number(p.budget) > 0 && Number(p.budget) < 1e10) d.settings.payoff[cur] = { budget: Number(p.budget), method: p.method === 'snowball' ? 'snowball' : 'avalanche' };
+      }
+    }
     d.settings.onboarded = s.onboarded === true;
     if (calc.isDate(s.lastBackup)) d.settings.lastBackup = s.lastBackup;
     return d;
