@@ -493,3 +493,9 @@ body.hide-amt :is(.lim input, .swipe.card .tx-main small:nth-of-type(2), .plan .
 .sc-n.pos { color: var(--pos); }
 .sc .mico.sm { font-size: 14px; font-weight: 800; }
 .sc .tx-main small { white-space: normal; }
+
+/* v21: babamın kartı */
+.seg.who { margin: 0 16px 12px; }
+.q-dad { flex: none; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--fill); color: var(--label2); font-size: 13px; font-weight: 600; }
+.q-dad[aria-pressed="true"] { background: #8e8e93; color: #fff; }
+.ms.muted .tx-main, .ms.muted b { color: var(--label2); }

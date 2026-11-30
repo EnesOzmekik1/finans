@@ -508,13 +508,17 @@
     if (errors.length) return { ok: false, errors };
     return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), date: r.date, amount: round2(amount), cur: r.cur === 'USD' ? 'USD' : 'TRY',
       cat: EXP_CATS.some((c) => c.id === r.cat) ? r.cat : 'other', note: String(r.note || '').trim().slice(0, 80), src: r.src === 'import' ? 'import' : 'manual',
-      card: typeof r.card === 'string' && r.card ? r.card : null } };
+      card: typeof r.card === 'string' && r.card ? r.card : null, ...(r.dad === true ? { dad: true } : {}) } };
   }
   const expKey = (e) => `${e.date}|${e.cur}|${e.amount}|${lcTr(e.note)}`;
-  /** Ayın harcamaları (₺'ye çevrilmiş) kategoriye göre, büyükten küçüğe. */
-  function monthExpenses(list, month, rate) {
+  /**
+   * Ayın harcamaları (₺'ye çevrilmiş) kategoriye göre, büyükten küçüğe.
+   * dad=false (varsayılan): yalnızca kendi harcamalarım; dad=true: babamın kartından yapılanlar
+   * (o kartı babam ödediği için bütçeye, rapora ve limitlere girmez).
+   */
+  function monthExpenses(list, month, rate, dad = false) {
     const m = new Map(); let total = 0;
-    for (const e of list) if (e.date.slice(0, 7) === month) { const v = toTry(e.amount, e.cur, rate); total += v; m.set(e.cat, (m.get(e.cat) || 0) + v); }
+    for (const e of list) if (e.date.slice(0, 7) === month && !!e.dad === dad) { const v = toTry(e.amount, e.cur, rate); total += v; m.set(e.cat, (m.get(e.cat) || 0) + v); }
     return { total: round2(total), cats: [...m].map(([cat, v]) => ({ cat, total: round2(v), share: total ? v / total : 0 })).sort((a, b) => b.total - a.total) };
   }
 
@@ -669,7 +673,7 @@
   function spendInsight(expenses, today, rate) {
     const m = monthKey(today), pm = shiftMonth(m, -1), day = Number(today.slice(8));
     const cut = `${pm}-${String(Math.min(day, daysInMonth(pm))).padStart(2, '0')}`;
-    const sum = (f) => { const map = new Map(); for (const e of expenses) if (f(e)) map.set(e.cat, (map.get(e.cat) || 0) + toTry(e.amount, e.cur, rate)); return map; };
+    const sum = (f) => { const map = new Map(); for (const e of expenses) if (!e.dad && f(e)) map.set(e.cat, (map.get(e.cat) || 0) + toTry(e.amount, e.cur, rate)); return map; };
     const now = sum((e) => e.date.slice(0, 7) === m && e.date <= today), prev = sum((e) => e.date.slice(0, 7) === pm && e.date <= cut);
     const out = [];
     for (const cat of new Set([...now.keys(), ...prev.keys()])) {

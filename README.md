@@ -19,7 +19,7 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
   - Altın/döviz için **Fiyat kaynağı** (gram altın, çeyrek, dolar, euro): "Fiyatları güncelle"de değer güncel fiyatla otomatik yenilenir.
   - Altın/döviz/hisse/kripto için isteğe bağlı **miktar × birim fiyat** (ör. 10 gr × 3.000 ₺ → 30.000 ₺). Fiyatlar elle girilir; uygulama internetten fiyat çekmez.
   - **Sola kaydırınca silme**, ardından "Geri al".
-- **Alacaklar:** başkasının size borcu "Alacak" türünde varlık olarak girilir.
+- **Alacaklar:** başkasının size borcu; ＋ → Alacak (Varlık türü "Alacak").
 - **Kartlar:** ABD ($) ve Türkiye (₺) kartları ayrı gruplarda, her biri kendi para biriminde.
   - Kart başına ve toplam borç oranı (borç ÷ limit): %10 altı çok iyi, %30 altı iyi, %50 altı dikkat, üstü yüksek.
   - Toplam limit + kullanılabilir limit girilirse borç otomatik (limit − kullanılabilir); hesap kesim ve son ödeme günü; kesimden önce "şu kadar öde → %9 bildirilsin" önerisi; "bu ay ödendi" anahtarı ve ardışık zamanında ödeme sayısı; ortalama hesap yaşı.
@@ -40,6 +40,7 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **Harcamalar:** elle ekleme ve kart ekstresi CSV aktarma (sütunları tanır, otomatik kategori, ödeme/iade atlanır, tekrar yükleme çift saymaz); aylık toplam ve kategori halkası.
 - **＋:** Varlık, Borç, Kart, Kredi, Harcama, Sabit ödeme, Hedef seçim ekranı.
 - **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
+- **Babamın kartı:** başkasının ödediği karttan yapılan harcamalar ayrı takip edilir (hızlı harcamada anahtar, harcama formunda ve ekstre yüklemede seçenek); Bütçe → Harcamalar'da "Benim | Babamın kartı"; bütçeye, rapora, limitlere ve tahmine girmez.
 - **Hızlı harcama (Özet):** tutarı yaz, kategoriye dokun; bugünün tarihiyle ₺ harcama olarak kaydedilir.
 - **Şifre kilidi:** 4 haneli şifre (tuzlu SHA-256 özeti saklanır, şifrenin kendisi değil); açılışta ve 1 dakikadan uzun arka planda kalınca sorar; 5 yanlışta 30 sn bekleme. Verileri şifrelemez.
 - **Net servet $:** Özet kartına dokununca ₺ ↔ $.
@@ -66,7 +67,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 82 test, bağımlılık yok (Node 18+)
+node --test tests/        # 83 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

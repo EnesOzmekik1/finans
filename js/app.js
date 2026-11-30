@@ -438,6 +438,9 @@
         h('span', { class: 'tx-main' }, `${cn.name} ${ins.diff > 0 ? 'arttı' : 'azaldı'}`, h('small', {}, `Geçen ayın aynı günlerine göre (${money0.format(ins.prev)} → ${money0.format(ins.now)})`)),
         h('b', { class: 'amtx ' + (ins.diff > 0 ? 'neg' : 'pos') }, (ins.diff > 0 ? '+%' : '−%') + Math.round(Math.abs(ins.pct) * 100))));
     }
+    const dadM = calc.monthExpenses(data.expenses, m, r, true).total;
+    if (dadM) rows.push(h('button', { class: 'cell ms', onclick: () => { state.expWho = 'dad'; showTab('pays'); } }, h('span', { class: 'mico sm', style: { background: '#8e8e93' } }, svgIcon('card')),
+      h('span', { class: 'tx-main' }, 'Babamın kartı', h('small', {}, 'Bütçene girmez, takip için')), h('b', { class: 'amtx' }, money0.format(dadM))));
     if (ex.total || exPrev.total) rows.push(h('button', { class: 'cell ms', onclick: () => showTab('pays') }, h('span', { class: 'mico sm', style: { background: '#34c759' } }, svgIcon('cash')),
       h('span', { class: 'tx-main' }, 'Harcama', h('small', {}, exPrev.total ? `Geçen ay ${money0.format(exPrev.total)}` : 'Geçen ay kayıt yok')), h('b', { class: 'amtx' }, money0.format(ex.total))));
     for (const cur of ['USD', 'TRY']) {
@@ -623,11 +626,14 @@
       h('div', { class: 'pair' }, h('div', {}, h('span', { class: 'cap' }, 'Gelir'), h('b', { class: 'amtx' }, money0.format(r.income))),
         h('div', {}, h('span', { class: 'cap' }, 'Gider'), h('b', { class: 'amtx' }, money0.format(r.spend)))));
     $('rep').classList.toggle('minus', r.net < 0);
+    const dadTotal = calc.monthExpenses(data.expenses, m, rate(), true).total;
     const line = (label, v, sub) => h('div', { class: 'cell ms' }, h('span', { class: 'tx-main' }, label, sub ? h('small', {}, sub) : null), h('b', { class: 'amtx' }, money0.format(v)));
     fill($('rep-out'), r.spend ? h('div', { class: 'group rep-lines' },
       line('Harcamalar', r.expenses, r.cats.length ? r.cats.slice(0, 3).map((x) => calc.EXP_CATS.find((c) => c.id === x.cat).name).join(', ') : null),
       r.fixed ? line('Sabit ödemeler', r.fixed, `${data.payments.length} ödeme`) : null,
-      r.loanTotal ? line('Kredi taksitleri', r.loanTotal, r.loans.map((x) => x.name).join(', ')) : null) : null);
+      r.loanTotal ? line('Kredi taksitleri', r.loanTotal, r.loans.map((x) => x.name).join(', ')) : null,
+      dadTotal ? h('button', { class: 'cell ms muted', onclick: () => { state.expWho = 'dad'; renderExps(); $('exp-who').scrollIntoView({ block: 'center' }); } },
+        h('span', { class: 'tx-main' }, 'Babamın kartı', h('small', {}, 'Bilgi için; gidere eklenmez')), h('b', { class: 'amtx' }, money0.format(dadTotal))) : null) : null);
     const mk = thisMonth();
     fill($('incs'), data.incomes.length ? h('div', { class: 'group' }, [...data.incomes].sort((a, b) => a.day - b.day).map((p) => {
       const got = calc.isPaid(p, m);
@@ -717,12 +723,15 @@
   function renderExps() {
     const m = state.expMonth || thisMonth(), r = rate();
     renderBudget(m); renderForecast(m); renderLimits(m);
-    const ex = calc.monthExpenses(data.expenses, m, r), prev = calc.monthExpenses(data.expenses, calc.shiftMonth(m, -1), r);
+    const dad = state.expWho === 'dad';
+    setSeg($('exp-who'), dad ? 'dad' : 'me');
+    $('limits').hidden = $('imp-wrap').hidden = dad; // limitler ve ekstre yükleme yalnızca kendi harcamalarım için
+    const ex = calc.monthExpenses(data.expenses, m, r, dad), prev = calc.monthExpenses(data.expenses, calc.shiftMonth(m, -1), r, dad);
     fill($('exp-month'),
       h('button', { class: 'chev', 'aria-label': 'Önceki ay', onclick: () => { state.expMonth = calc.shiftMonth(m, -1); renderExps(); } }, '‹'),
       h('button', { class: 'lbl', onclick: () => { state.expMonth = thisMonth(); renderExps(); } }, charts.monthLong(m)),
       h('button', { class: 'chev', 'aria-label': 'Sonraki ay', onclick: () => { state.expMonth = calc.shiftMonth(m, 1); renderExps(); } }, '›'));
-    $('exp-cap').textContent = `${charts.monthLong(m)} harcaması`;
+    $('exp-cap').textContent = dad ? `${charts.monthLong(m)} · babamın kartı (bütçeye girmez)` : `${charts.monthLong(m)} harcaması`;
     $('exp-total').textContent = money.format(ex.total);
     const d = calc.round2(ex.total - prev.total);
     $('exp-delta').textContent = prev.total ? `${d > 0 ? '▲' : '▼'} ${money0.format(Math.abs(d))} geçen aya göre` : '';
@@ -731,7 +740,7 @@
     fill($('exp-legend'), ex.cats.map((x) => h('li', {}, dot(cat(x.cat).color), cat(x.cat).name, h('span', { class: 'v' }, money0.format(x.total)), h('span', { class: 'p' }, '%' + Math.round(x.share * 100)))));
     $('exp-legend').hidden = !ex.cats.length;
     if (state.tab === 'pays') charts.drawPie($('exp-pie'), ex.cats.map((x) => ({ value: x.total, color: cat(x.cat).color })), data.settings.hide ? '•••' : money0.format(ex.total), 'Bu ay harcama yok');
-    const list = data.expenses.filter((e) => e.date.slice(0, 7) === m).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    const list = data.expenses.filter((e) => e.date.slice(0, 7) === m && !!e.dad === dad).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     const byDay = []; for (const e of list.slice(0, 300)) { const g = byDay[byDay.length - 1]; if (g && g.date === e.date) g.items.push(e); else byDay.push({ date: e.date, items: [e] }); }
     fill($('exps'), byDay.map((g) => [h('h3', { class: 'day' }, h('span', {}, dateLabel(g.date)), h('span', {}, money0.format(g.items.reduce((a, e) => a + calc.toTry(e.amount, e.cur, r), 0)))),
       h('div', { class: 'group' }, g.items.map((e) => h('div', { class: 'swipe', 'data-id': e.id },
@@ -741,14 +750,15 @@
           h('span', { class: 'amt amtx' }, fmtC(e.amount, e.cur))))))]));
     setSeg($('imp-cur'), state.impCur || 'USD');
     const keepSel = $('imp-card').value;
-    fill($('imp-card'), h('option', { value: '' }, 'Seçilmedi'), data.cards.map((c) => h('option', { value: c.id }, c.name)));
-    $('imp-card').value = data.cards.some((c) => c.id === keepSel) ? keepSel : '';
-    $('imp-cur-row').hidden = !!$('imp-card').value;
+    fill($('imp-card'), h('option', { value: '' }, 'Seçilmedi'), data.cards.map((c) => h('option', { value: c.id }, c.name)), h('option', { value: '__dad' }, 'Babamın kartı'));
+    $('imp-card').value = keepSel === '__dad' || data.cards.some((c) => c.id === keepSel) ? keepSel : '';
+    $('imp-cur-row').hidden = !!$('imp-card').value && $('imp-card').value !== '__dad';
   }
   const delExp = (id) => { if (data.expenses.some((x) => x.id === id)) change('Harcama silindi', () => { data.expenses = calc.remove(data.expenses, id); }); };
   swipeList($('exps'), delExp, (id) => { const e = data.expenses.find((x) => x.id === id); if (e) openSheet('exp', e); });
   $('imp-cur').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.impCur = b.dataset.v; setSeg($('imp-cur'), b.dataset.v); } });
-  $('imp-card').addEventListener('change', () => { $('imp-cur-row').hidden = !!$('imp-card').value; });
+  $('exp-who').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.expWho = b.dataset.v; renderExps(); } });
+  $('imp-card').addEventListener('change', () => { $('imp-cur-row').hidden = !!$('imp-card').value && $('imp-card').value !== '__dad'; });
   $('imp-btn').addEventListener('click', () => $('imp-file').click());
   $('imp-file').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
@@ -759,6 +769,7 @@
     const ic = data.cards.find((c) => c.id === $('imp-card').value);
     try { r = calc.parseStatement(await f.text(), ic ? ic.cur : state.impCur || 'USD'); } catch (err) { return toast('Okunamadı: ' + err.message); }
     if (ic) r.expenses.forEach((x) => { x.card = ic.id; });
+    if ($('imp-card').value === '__dad') r.expenses.forEach((x) => { x.dad = true; });
     const res = calc.mergeExpenses(data.expenses, r.expenses);
     if (r.expenses.length) state.expMonth = r.expenses.map((x) => x.date).sort().pop().slice(0, 7);
     change(`${res.added} harcama eklendi` + (res.dup ? `, ${res.dup} zaten vardı` : '') + (r.skipped ? `, ${r.skipped} ödeme/iade atlandı` : ''), () => { data.expenses = res.list; });
@@ -900,6 +911,7 @@
     sheet.querySelector('.amount').hidden = noAmt; $('s-cap').hidden = noAmt;
     show('[data-for="named"]', !exp);
     show('[data-for="expcard"]', k === 'exp');
+    show('[data-for="expdad"]', k === 'exp');
     show('[data-for="sub"]', k === 'pay');
     show('[data-for="link"]', qtyMode() && state.cur === 'TRY');
     show('[data-for="trial"]', k === 'pay' && F.sub.checked);
@@ -945,6 +957,7 @@
     F.by.value = kind === 'goal' && rec && rec.by ? rec.by : '';
     fill(F.ecard, h('option', { value: '' }, 'Kart yok (nakit vb.)'), data.cards.map((c) => h('option', { value: c.id }, `${c.name} (${c.cur === 'USD' ? '$' : '₺'})`)));
     F.ecard.value = kind === 'exp' ? (rec ? rec.card || '' : state.preCard || '') : '';
+    F.dad.checked = kind === 'exp' ? (rec ? !!rec.dad : state.expWho === 'dad' && !state.preCard) : false;
     state.preCard = null;
     F.keep.checked = kind === 'card' && rec ? rec.keep : state.cur === 'USD';
     F.sub.checked = kind === 'pay' && rec ? !!rec.sub : false;
@@ -994,12 +1007,13 @@
   F.price.addEventListener('input', syncQty);
   const TILES = [
     ['asset', 'Varlık', 'bank', '#007aff'], ['debt', 'Borç', 'debt-other', '#ff9500'], ['card', 'Kart', 'card', '#5e5ce6'], ['loan', 'Kredi', 'loan', '#ff3b30'],
-    ['inc', 'Düzenli gelir', 'income', '#34c759'], ['xinc', 'Ek gelir', 'cash', '#00c7be'], ['exp', 'Harcama', 'card', '#ff2d55'], ['pay', 'Sabit ödeme', 'other', '#30b0c7'],
+    ['recv', 'Alacak', 'receivable', '#00c7be'], ['inc', 'Düzenli gelir', 'income', '#34c759'], ['xinc', 'Ek gelir', 'cash', '#00c7be'], ['exp', 'Harcama', 'card', '#ff2d55'], ['pay', 'Sabit ödeme', 'other', '#30b0c7'],
     ['goal', 'Hedef', 'stock', '#bf5af2'],
   ];
   fill($('tiles'), TILES.map(([k, name, icon, color]) => h('button', { type: 'button', class: 'tile', onclick: () => {
     $('chooser').hidden = true;
     if (k === 'loan') { $('scrim').hidden = true; document.body.style.overflow = ''; return openLoan(null); }
+    if (k === 'recv') { state.cur = 'TRY'; state.type = 'receivable'; return openSheet('asset', null); }
     state.cur = k === 'card' ? 'USD' : 'TRY'; // önceki düzenlemeden kalan para birimi taşınmasın
     openSheet(k, null);
   } }, h('span', { class: 'mico', style: { background: color } }, svgIcon(icon)), name)));
@@ -1067,7 +1081,7 @@
     }
     if (state.kind === 'exp') {
       const old = ed && data.expenses.find((x) => x.id === ed.id);
-      const v = calc.validateExpense({ id: ed && ed.id, amount: F.amount.value, cur: state.cur, cat: state.cat, date: F.date.value, note: F.note.value, card: F.ecard.value || null, src: old ? old.src : 'manual' });
+      const v = calc.validateExpense({ id: ed && ed.id, amount: F.amount.value, cur: state.cur, cat: state.cat, date: F.date.value, note: F.note.value, card: F.dad.checked ? null : F.ecard.value || null, dad: F.dad.checked, src: old ? old.src : 'manual' });
       if (!v.ok) return err(v);
       data.expenses = ed ? calc.replace(data.expenses, ed.id, v.value) : calc.add(data.expenses, v.value);
       state.expMonth = v.value.date.slice(0, 7);
@@ -1217,11 +1231,14 @@
     return h('button', { type: 'button', class: 'q-cat', 'data-cat': id }, dot(c.color), c.name); }));
   $('q-cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]'); if (!b) return;
-    const v = calc.validateExpense({ amount: $('q-amt').value, date: today(), cat: b.dataset.cat, cur: 'TRY' });
+    const v = calc.validateExpense({ amount: $('q-amt').value, date: today(), cat: b.dataset.cat, cur: 'TRY', dad: !!data.settings.quickDad });
     if (!v.ok) { $('q-amt').focus(); return toast('Önce tutarı yazın'); }
     $('q-amt').value = ''; $('q-amt').blur();
     const name = calc.EXP_CATS.find((x) => x.id === v.value.cat).name;
-    change(`${money.format(v.value.amount)} ${name} harcaması eklendi`, () => { data.expenses = calc.add(data.expenses, v.value); });
+    change(`${money.format(v.value.amount)} ${name} harcaması eklendi${v.value.dad ? ' (babamın kartı)' : ''}`, () => { data.expenses = calc.add(data.expenses, v.value); });
+  });
+  $('q-dad').addEventListener('click', () => {
+    data.settings.quickDad = !data.settings.quickDad; if (!data.settings.quickDad) delete data.settings.quickDad; commit();
   });
   $('q-amt').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('q-cats').querySelector('[data-cat="other"]').click(); } });
 
@@ -1387,6 +1404,7 @@
 
   // ---- render ----
   function render() {
+    $('q-dad').setAttribute('aria-pressed', String(!!data.settings.quickDad));
     document.body.classList.toggle('hide-amt', data.settings.hide);
     $('eye').setAttribute('aria-label', data.settings.hide ? 'Tutarları göster' : 'Tutarları gizle');
     applyTheme(); renderSummary(); renderMonthSum(); renderGoals(); renderItems(); renderCards(); renderPayoff(); renderLoans(); renderPays(); renderExps(); renderMarket(); renderSettings();

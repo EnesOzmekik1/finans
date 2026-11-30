@@ -94,6 +94,11 @@
 ## v20 — İyileştirme turu 6 (2026-11-30)
 - [x] Özet'te kredi taksiti 3 gün kala uyarı; `spendInsight` (geçen ayın aynı günlerine göre ≥₺100 ve ≥%20 değişen kategori) aylık özette. Tarayıcıda denendi; 82 test.
 
+## v21 — Babamın kartı + Alacak kısayolu (2026-11-30)
+- [x] Harcamada `dad: true` (yalnızca true saklanır); `monthExpenses(..., dad)` ile ayrı; rapor/limit/tahmin/içgörü yalnızca kendi harcamaları. Hızlı harcamada "Babamın kartı" anahtarı (kalıcı), formda anahtar, ekstre yüklemede seçenek; Bütçe'de Benim | Babamın kartı; raporda ve Özet'te bilgi satırı.
+- [x] Kullanıcı alacağı bulamıyordu: tür Varlık → Alacak içinde gizliydi → ＋ ekranına "Alacak" kısayolu.
+- [x] Tarayıcıda denendi; 83 test. Düzeltilen: rapor satırında fazla parantez (sözdizimi denetimi yakaladı).
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

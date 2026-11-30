@@ -572,3 +572,15 @@ test('harcama içgörüsü: geçen ayın aynı dönemine göre', () => {
   assert.ok(Math.abs(r.pct - 0.6) < 1e-9);
   assert.equal(c.spendInsight([X(300, '2026-10-03', 'market'), X(320, '2026-11-02', 'market')], '2026-11-10', 50), null, 'küçük değişim yok sayılır');
 });
+
+test('babamın kartı harcamaları bütçeden ayrı', () => {
+  const me = c.validateExpense({ amount: 100, date: '2026-11-03', cat: 'food' }).value;
+  const dad = c.validateExpense({ amount: 400, date: '2026-11-04', cat: 'shopping', dad: true }).value;
+  assert.equal(dad.dad, true);
+  assert.equal('dad' in me, false);
+  assert.equal(c.monthExpenses([me, dad], '2026-11', 50).total, 100);
+  assert.equal(c.monthExpenses([me, dad], '2026-11', 50, true).total, 400);
+  assert.equal(c.monthReport({ expenses: [me, dad] }, '2026-11', 50).expenses, 100);
+  assert.deepEqual(c.categoryBudgets([me, dad], '2026-11', 50, { shopping: 300 })[0].spent, 0);
+  assert.equal(c.spendInsight([c.validateExpense({ amount: 1000, date: '2026-10-02', cat: 'shopping', dad: true }).value, dad], '2026-11-10', 50), null);
+});

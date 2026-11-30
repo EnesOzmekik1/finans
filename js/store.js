@@ -47,6 +47,7 @@
     d.settings.hide = s.hide === true;
     if (s.lock && /^[0-9a-f]{32}$/.test(s.lock.salt) && /^[0-9a-f]{64}$/.test(s.lock.hash)) d.settings.lock = { salt: s.lock.salt, hash: s.lock.hash };
     if (s.usd === true) d.settings.usd = true; // net serveti $ göster
+    if (s.quickDad === true) d.settings.quickDad = true; // hızlı harcama: babamın kartı açık
     // Kategori limitleri: {kategori: aylık ₺}
     if (s.limits && typeof s.limits === 'object') {
       const lim = {};

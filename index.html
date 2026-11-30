@@ -38,7 +38,7 @@
   <div class="rate"><span id="rate-txt"></span><button type="button" class="link" data-rate>Kuru güncelle</button></div>
   <div class="ticker" id="ticker"></div>
   <div class="quick" id="quick">
-    <label class="q-amt"><span>₺</span><input id="q-amt" inputmode="decimal" placeholder="Hızlı harcama" autocomplete="off" aria-label="Hızlı harcama tutarı"></label>
+    <label class="q-amt"><span>₺</span><input id="q-amt" inputmode="decimal" placeholder="Hızlı harcama" autocomplete="off" aria-label="Hızlı harcama tutarı"><button type="button" class="q-dad" id="q-dad" aria-pressed="false">Babamın kartı</button></label>
     <div class="q-cats" id="q-cats" role="group" aria-label="Kategoriye dokununca kaydedilir"></div>
   </div>
   <div id="notices"></div>
@@ -101,6 +101,7 @@
     <button class="cell link center" id="add-xinc">＋ Ek gelir (günlük iş vb.)</button>
   </div>
   <h2 class="gh big-gh">Harcamalar</h2>
+  <div class="seg who" id="exp-who" role="tablist" aria-label="Kimin harcaması"><button type="button" data-v="me">Benim</button><button type="button" data-v="dad">Babamın kartı</button></div>
   <div class="group pad exp-top">
     <span class="cap" id="exp-cap"></span>
     <p class="big amtx" id="exp-total"></p>
@@ -109,6 +110,7 @@
     <ul class="legend" id="exp-legend"></ul>
   </div>
   <div id="limits"></div>
+  <div id="imp-wrap">
   <div class="group imp">
     <div class="cell"><span>Ekstre kartı</span><select id="imp-card" aria-label="Ekstre kartı"></select></div>
     <div class="cell" id="imp-cur-row"><span>Ekstre para birimi</span><div class="seg mini" id="imp-cur"><button type="button" data-v="USD">$</button><button type="button" data-v="TRY">₺</button></div></div>
@@ -116,6 +118,7 @@
     <input type="file" id="imp-file" accept=".csv,.txt,text/csv,text/plain" hidden>
   </div>
   <p class="foot">Bankanın sitesinden veya uygulamasından harcamaları CSV olarak indirip seçin (Chase, Discover, Amex gibi bankalar verir). Harcamalar otomatik kategorilenir; aynı dosyayı tekrar yüklerseniz çift sayılmaz. Ödeme ve iade satırları atlanır. Tek harcama için ＋ → Harcama.</p>
+  </div>
   <div id="exps"></div>
   <h2 class="gh big-gh">Sabit ödemeler</h2>
   <div class="hero">
@@ -233,6 +236,7 @@
       <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>
       <label class="cell" data-for="link"><span>Fiyat kaynağı</span><select name="link"><option value="">Elle gireceğim</option><option value="GRA">Gram altın (piyasa)</option><option value="CEYREKALTIN">Çeyrek altın (piyasa)</option><option value="USD">Dolar kuru (piyasa)</option><option value="EUR">Euro kuru (piyasa)</option></select></label>
       <label class="cell" data-for="item"><span>Tarih</span><input name="date" type="date" required></label>
+      <label class="cell" data-for="expdad"><span>Babamın kartı (o öder)</span><span class="switch"><input type="checkbox" name="dad" aria-label="Babamın kartı"><i></i></span></label>
       <label class="cell" data-for="expcard"><span>Kart</span><select name="ecard"></select></label>
       <label class="cell" data-for="goalitem"><span>Varlık</span><select name="gitem"></select></label>
       <label class="cell" data-for="goal"><span>Hedef tarihi</span><input name="by" type="date"></label>
