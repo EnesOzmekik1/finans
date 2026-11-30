@@ -99,6 +99,9 @@
 - [x] Kullanıcı alacağı bulamıyordu: tür Varlık → Alacak içinde gizliydi → ＋ ekranına "Alacak" kısayolu.
 - [x] Tarayıcıda denendi; 83 test. Düzeltilen: rapor satırında fazla parantez (sözdizimi denetimi yakaladı).
 
+## v22 — Harcama silme/düzenleme görünür (2026-11-30)
+- [x] Kullanıcı "harcama silme düzenleme yok" dedi: özellik vardı (dokun/kaydır) ama Bütçe'nin dibindeydi ve ipucu yoktu. `expRow`: görünür çöp kutusu + dokun-düzenle; Özet'te "Son harcamalar" (son 3, Tümü); listede ipucu. Tarayıcıda denendi (düzenle, sil, geri al); 83 test.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
