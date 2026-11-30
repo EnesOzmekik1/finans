@@ -75,6 +75,7 @@
     loan: ['M7 3.5h7l4 4v13H7z', 'M14 3.5v4h4', 'M9.8 16.2l5-5', 'C10.2 11.6 .9', 'C14.4 15.8 .9'],
     card: ['M3 6h18v12H3z', 'M3 10h18', 'M6.5 14.5h4'],
     'debt-other': ['M6 3.5h12v17l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4z', 'M9 8h6M9 11.5h6M9 15h4'],
+    trash: ['M4.5 7h15', 'M9.5 7V5h5v2', 'M6.5 7l1 13h9l1-13', 'M10 11v6M14 11v6'],
     coin: ['C12 12 8.5', 'C12 12 5', 'M12 3.5v1.5M12 19v1.5'],
     income: ['M12 3.5v11', 'M7.5 10L12 14.5l4.5-4.5', 'M4 15.5V19a1 1 0 001 1h14a1 1 0 001-1v-3.5'],
     receivable: ['C9 8 3.5', 'M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6', 'M15.5 11h6M18.5 8l3 3-3 3'],
@@ -743,19 +744,42 @@
     const list = data.expenses.filter((e) => e.date.slice(0, 7) === m && !!e.dad === dad).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
     const byDay = []; for (const e of list.slice(0, 300)) { const g = byDay[byDay.length - 1]; if (g && g.date === e.date) g.items.push(e); else byDay.push({ date: e.date, items: [e] }); }
     fill($('exps'), byDay.map((g) => [h('h3', { class: 'day' }, h('span', {}, dateLabel(g.date)), h('span', {}, money0.format(g.items.reduce((a, e) => a + calc.toTry(e.amount, e.cur, r), 0)))),
-      h('div', { class: 'group' }, g.items.map((e) => h('div', { class: 'swipe', 'data-id': e.id },
-        h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
-        h('button', { class: 'front' }, h('span', { class: 'ico', style: { background: cat(e.cat).color } }, svgIcon({ market: 'cash', food: 'other', transport: 'vehicle', bills: 'loan', subs: 'card', shopping: 'other', health: 'other', fun: 'other', travel: 'other' }[e.cat] || 'other')),
-          h('span', { class: 'tx-main' }, h('b', {}, e.note || cat(e.cat).name), h('small', {}, cat(e.cat).name + (e.src === 'import' ? ' · ekstre' : ''))),
-          h('span', { class: 'amt amtx' }, fmtC(e.amount, e.cur))))))]));
+      h('div', { class: 'group' }, g.items.map((e) => expRow(e)))]));
+    $('exps').previousElementSibling.hidden = !list.length;
     setSeg($('imp-cur'), state.impCur || 'USD');
     const keepSel = $('imp-card').value;
     fill($('imp-card'), h('option', { value: '' }, 'Seçilmedi'), data.cards.map((c) => h('option', { value: c.id }, c.name)), h('option', { value: '__dad' }, 'Babamın kartı'));
     $('imp-card').value = keepSel === '__dad' || data.cards.some((c) => c.id === keepSel) ? keepSel : '';
     $('imp-cur-row').hidden = !!$('imp-card').value && $('imp-card').value !== '__dad';
   }
+  const expCat = (id) => calc.EXP_CATS.find((c) => c.id === id) || calc.EXP_CATS[calc.EXP_CATS.length - 1];
+  const EXP_ICON = { market: 'cash', food: 'other', transport: 'vehicle', bills: 'loan', subs: 'card', shopping: 'other', health: 'other', fun: 'other', travel: 'other' };
+  /** Harcama satırı: dokun → düzenle; 🗑 ya da sola kaydır → sil (geri alınabilir). */
+  function expRow(e, withDate) {
+    const c = expCat(e.cat), sub = [e.note ? c.name : null, withDate ? dateLabel(e.date) : null, e.dad ? 'babamın kartı' : null, e.src === 'import' ? 'ekstre' : null].filter(Boolean).join(' · ');
+    return h('div', { class: 'swipe exp', 'data-id': e.id },
+      h('button', { class: 'del', tabindex: '-1', 'aria-hidden': 'true' }, 'Sil'),
+      h('div', { class: 'front' },
+        h('button', { class: 'pmain', 'aria-label': `${e.note || c.name}, ${fmtC(e.amount, e.cur)}. Düzenlemek için dokunun.` },
+          h('span', { class: 'ico', style: { background: c.color } }, svgIcon(EXP_ICON[e.cat] || 'other')),
+          h('span', { class: 'tx-main' }, h('b', {}, e.note || c.name), h('small', {}, sub)),
+          h('span', { class: 'amt amtx' }, fmtC(e.amount, e.cur))),
+        h('button', { type: 'button', class: 'xdel', 'data-act': 'del-exp', 'aria-label': 'Harcamayı sil' }, svgIcon('trash'))));
+  }
+  /** Özet: son 3 harcama (hızlı eklenenleri hemen düzeltip silebilmek için). */
+  function renderRecent() {
+    const last = data.expenses.map((e, i) => [e, i]).sort((a, b) => (a[0].date < b[0].date ? 1 : a[0].date > b[0].date ? -1 : b[1] - a[1])).slice(0, 3).map((x) => x[0]);
+    fill($('recent'), last.length ? [h('h3', { class: 'day' }, h('span', {}, 'Son harcamalar'), h('button', { class: 'link-s', onclick: () => showTab('pays') }, 'Tümü ›')),
+      h('div', { class: 'group' }, last.map((e) => expRow(e, true)))] : null);
+  }
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act="del-exp"]'); if (!b) return;
+    delExp(b.closest('.swipe').dataset.id);
+  });
   const delExp = (id) => { if (data.expenses.some((x) => x.id === id)) change('Harcama silindi', () => { data.expenses = calc.remove(data.expenses, id); }); };
-  swipeList($('exps'), delExp, (id) => { const e = data.expenses.find((x) => x.id === id); if (e) openSheet('exp', e); });
+  const editExp = (id) => { const e = data.expenses.find((x) => x.id === id); if (e) openSheet('exp', e); };
+  swipeList($('exps'), delExp, editExp);
+  swipeList($('recent'), delExp, editExp);
   $('imp-cur').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.impCur = b.dataset.v; setSeg($('imp-cur'), b.dataset.v); } });
   $('exp-who').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.expWho = b.dataset.v; renderExps(); } });
   $('imp-card').addEventListener('change', () => { $('imp-cur-row').hidden = !!$('imp-card').value && $('imp-card').value !== '__dad'; });
@@ -1407,7 +1431,7 @@
     $('q-dad').setAttribute('aria-pressed', String(!!data.settings.quickDad));
     document.body.classList.toggle('hide-amt', data.settings.hide);
     $('eye').setAttribute('aria-label', data.settings.hide ? 'Tutarları göster' : 'Tutarları gizle');
-    applyTheme(); renderSummary(); renderMonthSum(); renderGoals(); renderItems(); renderCards(); renderPayoff(); renderLoans(); renderPays(); renderExps(); renderMarket(); renderSettings();
+    applyTheme(); renderSummary(); renderRecent(); renderMonthSum(); renderGoals(); renderItems(); renderCards(); renderPayoff(); renderLoans(); renderPays(); renderExps(); renderMarket(); renderSettings();
     if (state.tab === 'loan' && state.loan) renderLoanPage();
 
   }

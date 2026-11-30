@@ -499,3 +499,13 @@ body.hide-amt :is(.lim input, .swipe.card .tx-main small:nth-of-type(2), .plan .
 .q-dad { flex: none; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--fill); color: var(--label2); font-size: 13px; font-weight: 600; }
 .q-dad[aria-pressed="true"] { background: #8e8e93; color: #fff; }
 .ms.muted .tx-main, .ms.muted b { color: var(--label2); }
+
+/* v22: harcama silme/düzenleme görünür */
+.xdel { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; color: var(--red); margin-left: 4px; }
+.xdel svg.si { width: 19px; height: 19px; }
+.xdel:active { background: rgba(255, 59, 48, .12); }
+.swipe.exp .front { padding-right: 8px; }
+.swipe.exp .pmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+#recent .day { margin-top: 18px; align-items: center; }
+.link-s { color: var(--accent); font-size: 13px; text-transform: none; min-height: 28px; }
+.hint-exp { margin-bottom: 4px; }
