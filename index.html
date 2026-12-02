@@ -38,7 +38,8 @@
   <div class="rate"><span id="rate-txt"></span><button type="button" class="link" data-rate>Kuru güncelle</button></div>
   <div class="ticker" id="ticker"></div>
   <div class="quick" id="quick">
-    <label class="q-amt"><span>₺</span><input id="q-amt" inputmode="decimal" placeholder="Hızlı harcama" autocomplete="off" aria-label="Hızlı harcama tutarı"><button type="button" class="q-dad" id="q-dad" aria-pressed="false">Babamın kartı</button></label>
+    <label class="q-amt"><span>₺</span><input id="q-amt" inputmode="decimal" placeholder="Hızlı harcama" autocomplete="off" aria-label="Hızlı harcama tutarı"></label>
+    <label class="q-src"><span>Ödeme</span><select id="q-src" aria-label="Ödeme kaynağı"></select></label>
     <div class="q-cats" id="q-cats" role="group" aria-label="Kategoriye dokununca kaydedilir"></div>
   </div>
   <div id="recent"></div>
@@ -73,6 +74,7 @@
   </div>
   <div id="cards"></div>
   <div id="payoff"></div>
+  <div id="cpays"></div>
   <div id="loans"></div>
   <h2 class="gh">Kredi puanı</h2>
   <div class="group pad">
@@ -89,6 +91,7 @@
 <!-- SABİT ÖDEMELER -->
 <section class="tab" id="tab-pays" data-tab="pays" hidden>
   <header class="large"><h1>Bütçe</h1></header>
+  <div class="seg per" id="exp-per" role="tablist" aria-label="Dönem"><button type="button" data-v="day">Gün</button><button type="button" data-v="week">Hafta</button><button type="button" data-v="month">Ay</button></div>
   <div class="month" id="exp-month"></div>
   <div class="hero-card rep" id="rep"></div>
   <div class="group share-rep"><button class="cell link center" id="rep-share">Aylık raporu paylaş (Excel / CSV)</button></div>
@@ -238,8 +241,7 @@
       <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>
       <label class="cell" data-for="link"><span>Fiyat kaynağı</span><select name="link"><option value="">Elle gireceğim</option><option value="GRA">Gram altın (piyasa)</option><option value="CEYREKALTIN">Çeyrek altın (piyasa)</option><option value="USD">Dolar kuru (piyasa)</option><option value="EUR">Euro kuru (piyasa)</option></select></label>
       <label class="cell" data-for="item"><span>Tarih</span><input name="date" type="date" required></label>
-      <label class="cell" data-for="expdad"><span>Babamın kartı (o öder)</span><span class="switch"><input type="checkbox" name="dad" aria-label="Babamın kartı"><i></i></span></label>
-      <label class="cell" data-for="expcard"><span>Kart</span><select name="ecard"></select></label>
+      <label class="cell" data-for="expsrc"><span id="src-lbl">Ödeme kaynağı</span><select name="psrc"></select></label>
       <label class="cell" data-for="goalitem"><span>Varlık</span><select name="gitem"></select></label>
       <label class="cell" data-for="goal"><span>Hedef tarihi</span><input name="by" type="date"></label>
       <label class="cell" data-for="sub"><span>Abonelik</span><span class="switch"><input type="checkbox" name="sub" aria-label="Abonelik"><i></i></span></label>
@@ -251,6 +253,7 @@
     <p class="err" id="s-err" role="alert"></p>
     <h2 class="gh" id="s-hist-h" hidden>Değer geçmişi</h2>
     <div class="group" id="s-hist" hidden></div>
+    <div class="group" id="s-dup-wrap" hidden><button type="button" class="cell link center" id="s-dup">Aynısını bugün tekrar ekle</button></div>
     <div class="group" id="s-del-wrap" hidden><button type="button" class="cell danger center" id="s-del">Sil</button></div>
   </div>
 </form>

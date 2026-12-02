@@ -496,8 +496,6 @@ body.hide-amt :is(.lim input, .swipe.card .tx-main small:nth-of-type(2), .plan .
 
 /* v21: babamın kartı */
 .seg.who { margin: 0 16px 12px; }
-.q-dad { flex: none; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--fill); color: var(--label2); font-size: 13px; font-weight: 600; }
-.q-dad[aria-pressed="true"] { background: #8e8e93; color: #fff; }
 .ms.muted .tx-main, .ms.muted b { color: var(--label2); }
 
 /* v22: harcama silme/düzenleme görünür */
@@ -509,3 +507,12 @@ body.hide-amt :is(.lim input, .swipe.card .tx-main small:nth-of-type(2), .plan .
 #recent .day { margin-top: 18px; align-items: center; }
 .link-s { color: var(--accent); font-size: 13px; text-transform: none; min-height: 28px; }
 .hint-exp { margin-bottom: 4px; }
+
+/* v23: gün/hafta/ay, ödeme kaynağı, kart ödemesi */
+.seg.per { margin: 0 16px 8px; }
+.q-src { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px 0; font-size: 14px; color: var(--label2); }
+.q-src select { -webkit-appearance: none; appearance: none; border: 0; background: var(--fill); border-radius: 12px; height: 30px; padding: 0 12px; font-size: 14px; color: var(--accent); max-width: 70%; text-overflow: ellipsis; }
+.cpay { position: absolute; right: 108px; bottom: 12px; padding: 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, .22); color: #fff; font-size: 13px; font-weight: 600; }
+.cpay:active { transform: scale(.95); }
+.cell.cp .xdel { margin-left: 0; }
+#s-dup-wrap { margin-top: 12px; }

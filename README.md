@@ -40,6 +40,9 @@ Not: Ana ekrandan açılan uygulamanın verisi, Safari sekmesindeki sayfanın ve
 - **Harcamalar:** elle ekleme ve kart ekstresi CSV aktarma (sütunları tanır, otomatik kategori, ödeme/iade atlanır, tekrar yükleme çift saymaz); aylık toplam ve kategori halkası.
 - **＋:** Varlık, Borç, Kart, Kredi, Harcama, Sabit ödeme, Hedef seçim ekranı.
 - **Takvim hatırlatıcıları:** Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri tek dokunuşla iPhone Takvimi'ne (`.ics`, her ay tekrarlayan, bir gün önce ve o sabah 09:00 uyarılı) aktarılır. Sunucu yok; bildirimi Takvim gönderir.
+- **Gün | Hafta | Ay (Bütçe → Harcamalar):** dönem seçici ve ‹ › gezinme (hafta Pazartesi başlar); her dönem için toplam, kategori halkası ve liste. Özet'te "bugün · bu hafta", günlük ortalama ve ay sonu harcama tahmini.
+- **Ödeme kaynağı:** her harcamada tek dokunuşla seçilir (son kullanılan varsayılan): Nakit (yoksa "Cüzdan" oluşur) ve banka bakiyesi azalır, kredi kartı borcu artar, "Babam ödedi" (bütçem dışı) ya da "Babam ödedi (borç yaz)" ("Babama borç" kalemi). Düzenle/sil/geri al kendiliğinden doğru; hızlı harcamada kaynak seçici var; "Aynısını bugün tekrar ekle".
+- **Karta ödeme:** kartta "Öde" → bankadan öde; banka ve kart birlikte güncellenir, borç kapanırsa "bu ay ödendi" işaretlenir.
 - **Babamın kartı:** başkasının ödediği karttan yapılan harcamalar ayrı takip edilir (hızlı harcamada anahtar, harcama formunda ve ekstre yüklemede seçenek); Bütçe → Harcamalar'da "Benim | Babamın kartı"; bütçeye, rapora, limitlere ve tahmine girmez.
 - **Hızlı harcama (Özet):** tutarı yaz, kategoriye dokun; bugünün tarihiyle ₺ harcama olarak kaydedilir.
 - **Şifre kilidi:** 4 haneli şifre (tuzlu SHA-256 özeti saklanır, şifrenin kendisi değil); açılışta ve 1 dakikadan uzun arka planda kalınca sorar; 5 yanlışta 30 sn bekleme. Verileri şifrelemez.
@@ -67,7 +70,7 @@ tests/*.test.js        Node testleri
 
 ## Geliştirme
 ```bash
-node --test tests/        # 83 test, bağımlılık yok (Node 18+)
+node --test tests/        # 95 test, bağımlılık yok (Node 18+)
 node tools/icons.js       # ikonları yeniden üret
 ```
 - Yerelde service worker kapalıdır; denemek için adrese `?sw=1` ekleyin.

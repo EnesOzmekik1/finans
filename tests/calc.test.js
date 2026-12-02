@@ -584,3 +584,133 @@ test('babamın kartı harcamaları bütçeden ayrı', () => {
   assert.deepEqual(c.categoryBudgets([me, dad], '2026-11', 50, { shopping: 300 })[0].spent, 0);
   assert.equal(c.spendInsight([c.validateExpense({ amount: 1000, date: '2026-10-02', cat: 'shopping', dad: true }).value, dad], '2026-11-10', 50), null);
 });
+
+// ---- v23: gün/hafta dönemleri ve ödeme kaynağı ----
+test('weekStart / periodRange / shiftPeriod (hafta Pazartesi başlar)', () => {
+  assert.equal(c.weekStart('2026-12-02'), '2026-11-30'); // Çarşamba → Pazartesi
+  assert.equal(c.weekStart('2026-11-30'), '2026-11-30'); // Pazartesi kendisi
+  assert.equal(c.weekStart('2026-12-06'), '2026-11-30'); // Pazar hâlâ aynı hafta
+  assert.equal(c.weekStart('2026-12-07'), '2026-12-07');
+  assert.deepEqual(c.periodRange('week', '2026-12-02'), { from: '2026-11-30', to: '2026-12-06' });
+  assert.deepEqual(c.periodRange('day', '2026-12-02'), { from: '2026-12-02', to: '2026-12-02' });
+  assert.deepEqual(c.periodRange('month', '2026-02-10'), { from: '2026-02-01', to: '2026-02-28' });
+  assert.equal(c.shiftPeriod('day', '2026-12-01', -1), '2026-11-30');
+  assert.equal(c.shiftPeriod('week', '2026-12-02', 1), '2026-12-09');
+  assert.equal(c.shiftPeriod('month', '2026-03-31', -1), '2026-02-28');
+  assert.equal(c.shiftPeriod('month', '2026-12-15', 1), '2027-01-15');
+});
+
+test('periodExpenses: gün/hafta aralığı, kendi vs babam, monthExpenses ile tutarlı', () => {
+  const X = (amount, date, cat, o = {}) => c.validateExpense({ amount, date, cat, ...o }).value;
+  const ex = [X(10, '2026-11-29', 'food'), X(20, '2026-11-30', 'food'), X(30, '2026-12-02', 'market'), X(40, '2026-12-06', 'food'), X(50, '2026-12-07', 'food'), X(99, '2026-12-02', 'food', { dad: true })];
+  const w = c.periodExpenses(ex, '2026-11-30', '2026-12-06', 50);
+  assert.equal(w.total, 90);
+  assert.deepEqual(w.cats.map((x) => x.cat), ['food', 'market']);
+  assert.equal(c.periodExpenses(ex, '2026-12-02', '2026-12-02', 50).total, 30);
+  assert.equal(c.periodExpenses(ex, '2026-12-02', '2026-12-02', 50, true).total, 99);
+  assert.equal(c.periodExpenses(ex, '2026-12-01', '2026-12-31', 50).total, c.monthExpenses(ex, '2026-12', 50).total);
+});
+
+// kalem yardımcıları
+const cashItem = (id, value, date = '2026-12-01', t) => c.validateItem({ id, kind: 'asset', type: id.startsWith('b') ? 'bank' : 'cash', name: id, history: [{ date, value, t }] }).value;
+const X2 = (o) => c.validateExpense({ cat: 'food', ...o }).value;
+const eff = (items, cards, ex, pays = [], rate = 50) => c.applyEffects(items, cards, ex, pays, rate);
+const last = (h) => h[h.length - 1].value;
+
+test('ödeme kaynağı: nakit ve banka azalır, kayıt değişmez (türetilmiş)', () => {
+  const cash = cashItem('cash1', 1000), bank = cashItem('bank1', 5000);
+  const ex = [X2({ amount: 100, date: '2026-12-02', from: { k: 'cash', id: 'cash1' } }), X2({ amount: 250, date: '2026-12-03', from: { k: 'bank', id: 'bank1' } })];
+  const r = eff([cash, bank], [], ex);
+  assert.equal(last(r.items[0].history), 900);
+  assert.equal(last(r.items[1].history), 4750);
+  assert.equal(last(cash.history), 1000, 'girdi değişmedi');
+  assert.equal(c.valueAt(r.items[0], '2026-12-01'), 1000, 'harcamadan önce değişmez');
+  assert.equal(c.valueAt(r.items[0], '2026-12-02'), 900);
+});
+
+test('ödeme kaynağı: kredi kartı borcu artar; kişi (borç kalemi) artar', () => {
+  const card = c.validateCard({ id: 'k1', name: 'Chase', cur: 'USD', limit: 5000, closeDay: 15, dueDay: 10, history: [{ date: '2026-12-01', value: 200 }] }).value;
+  const debt = c.validateItem({ id: 'p1', kind: 'debt', type: 'debt-other', name: 'Babama borç', history: [{ date: '2026-12-01', value: 0 }] }).value;
+  const ex = [X2({ amount: 30, cur: 'USD', date: '2026-12-02', from: { k: 'card', id: 'k1' } }), X2({ amount: 500, date: '2026-12-03', from: { k: 'person', id: 'p1' } })];
+  const r = eff([debt], [card], ex);
+  assert.equal(last(r.cards[0].history), 230);
+  assert.equal(last(r.items[0].history), 500);
+  assert.equal(c.netWorthAt([...r.items, c.asDebt(r.cards[0])], '2026-12-05', 50).debts, 500 + 230 * 50);
+});
+
+test('ödeme kaynağı: kur çevrimi ($ harcama ₺ nakitten, ₺ harcama $ bankadan)', () => {
+  const tl = cashItem('cash1', 10000);
+  const usd = c.validateItem({ id: 'b2', kind: 'asset', type: 'bank', cur: 'USD', name: 'ABD banka', history: [{ date: '2026-12-01', value: 1000 }] }).value;
+  const r = eff([tl, usd], [], [X2({ amount: 10, cur: 'USD', date: '2026-12-02', from: { k: 'cash', id: 'cash1' } }), X2({ amount: 500, date: '2026-12-02', from: { k: 'bank', id: 'b2' } })], [], 50);
+  assert.equal(last(r.items[0].history), 9500); // 10 $ × 50
+  assert.equal(last(r.items[1].history), 990); // 500 ₺ / 50
+});
+
+test('ödeme kaynağı: düzenle / sil / kaynak değiştir / geri al kendiliğinden doğru', () => {
+  const cash = cashItem('cash1', 1000), bank = cashItem('bank1', 5000);
+  const e = X2({ id: 'e1', amount: 100, date: '2026-12-02', from: { k: 'cash', id: 'cash1' } });
+  const at = (ex) => { const r = eff([cash, bank], [], ex); return [last(r.items[0].history), last(r.items[1].history)]; };
+  assert.deepEqual(at([e]), [900, 5000]);
+  assert.deepEqual(at([{ ...e, amount: 250 }]), [750, 5000], 'tutar düzenlendi');
+  assert.deepEqual(at([{ ...e, from: { k: 'bank', id: 'bank1' } }]), [1000, 4900], 'kaynak değişti: eskisi geri, yenisi uygulandı');
+  assert.deepEqual(at([{ ...e, from: undefined }]), [1000, 5000], 'kaynaksız');
+  assert.deepEqual(at([]), [1000, 5000], 'silindi');
+  assert.deepEqual(at([e]), [900, 5000], 'geri al = harcamayı geri koy');
+});
+
+test('ödeme kaynağı: elle girilen değer gerçektir; aynı günde zaman damgası sıralar', () => {
+  const t0 = 1000;
+  const cash = cashItem('cash1', 1000, '2026-12-01', t0);
+  // aynı gün, kayıttan SONRA oluşturulan harcama uygulanır; ÖNCE oluşturulan zaten kayda dahildir
+  const after = X2({ amount: 100, date: '2026-12-01', t: t0 + 1, from: { k: 'cash', id: 'cash1' } });
+  const before = X2({ amount: 100, date: '2026-12-01', t: t0 - 1, from: { k: 'cash', id: 'cash1' } });
+  assert.equal(last(eff([cash], [], [after]).items[0].history), 900);
+  assert.equal(last(eff([cash], [], [before]).items[0].history), 1000);
+  // kayıttan önceki tarihli harcama (kayıt gerçeği içerir) yok sayılır
+  assert.equal(last(eff([cash], [], [X2({ amount: 100, date: '2026-11-20', t: t0 + 5, from: { k: 'cash', id: 'cash1' } })]).items[0].history), 1000);
+  // kullanıcı değeri sonradan günceller: önceki harcamalar tekrar düşülmez
+  const upd = c.validateItem({ id: 'cash1', kind: 'asset', type: 'cash', name: 'c', history: [{ date: '2026-12-01', value: 1000, t: t0 }, { date: '2026-12-05', value: 700, t: t0 + 99 }] }).value;
+  const spend = X2({ amount: 100, date: '2026-12-02', t: t0 + 10, from: { k: 'cash', id: 'cash1' } });
+  assert.equal(last(eff([upd], [], [spend]).items[0].history), 700);
+  assert.equal(c.valueAt(eff([upd], [], [spend]).items[0], '2026-12-03'), 900, 'güncellemeden önce etki görünür');
+});
+
+test('ödeme kaynağı: geçmişe tarihli harcama net servet grafiğinde tutarlı', () => {
+  const cash = cashItem('cash1', 1000, '2026-10-01', 1);
+  const ex = [X2({ amount: 300, date: '2026-10-20', t: 5, from: { k: 'cash', id: 'cash1' } })];
+  const r = eff([cash], [], ex);
+  const series = c.monthlyNetWorth(r.items, '2026-12', 3, 50).map((m) => m.net);
+  assert.deepEqual(series, [700, 700, 700]); // Ekim sonu ve sonrası
+  assert.equal(c.monthlyNetWorth([cash], '2026-12', 3, 50)[0].net, 1000, 'kaynaksız karşılaştırma');
+  // kaynak kalemi harcama tarihinden sonra oluşturulduysa etkisi yok sayılır (kalem o tarihte yoktu)
+  const late = cashItem('cash1', 1000, '2026-11-15', 1);
+  assert.equal(last(eff([late], [], ex).items[0].history), 1000);
+});
+
+test('ödeme kaynağı: borç kalemleri 0\'ın altına inmez; bilinmeyen kaynak yok sayılır', () => {
+  const card = c.validateCard({ id: 'k1', name: 'K', cur: 'TRY', limit: 1000, closeDay: 1, dueDay: 2, history: [{ date: '2026-12-01', value: 100 }] }).value;
+  const r = eff([], [card], [], [{ id: 'p', date: '2026-12-02', amount: 500, card: 'k1', bank: 'yok' }]);
+  assert.equal(last(r.cards[0].history), 0);
+  const r2 = eff([cashItem('cash1', 50)], [], [X2({ amount: 10, date: '2026-12-02', from: { k: 'cash', id: 'olmayan' } })]);
+  assert.equal(last(r2.items[0].history), 50);
+});
+
+test('kart ödemesi bankadan: banka ve kart birlikte değişir', () => {
+  const bank = cashItem('bank1', 8000);
+  const card = c.validateCard({ id: 'k1', name: 'Bonus', cur: 'TRY', limit: 60000, closeDay: 20, dueDay: 30, history: [{ date: '2026-12-01', value: 5000 }] }).value;
+  const p = c.validateCardPay({ amount: '2.000', date: '2026-12-03', card: 'k1', bank: 'bank1', t: 9 });
+  assert.ok(p.ok);
+  const r = eff([bank], [card], [], [p.value]);
+  assert.deepEqual([last(r.items[0].history), last(r.cards[0].history)], [6000, 3000]);
+  const none = eff([bank], [card], [], []);
+  assert.deepEqual([last(none.items[0].history), last(none.cards[0].history)], [8000, 5000], 'ödeme silinince eski hâl');
+  assert.equal(c.validateCardPay({ amount: 0, date: 'x', card: '', bank: '' }).errors.length, 4);
+});
+
+test('değer kaydı ve harcama zaman damgası/kaynak doğrulanır', () => {
+  assert.equal(c.validateEntry({ date: '2026-12-01', value: 5, t: 123 }).value.t, 123);
+  assert.equal('t' in c.validateEntry({ date: '2026-12-01', value: 5 }).value, false);
+  assert.deepEqual(c.validateExpense({ amount: 1, date: '2026-12-01', from: { k: 'cash', id: 'a' }, t: 7 }).value.from, { k: 'cash', id: 'a' });
+  assert.equal('from' in c.validateExpense({ amount: 1, date: '2026-12-01', from: { k: 'zzz', id: 'a' } }).value, false);
+  assert.equal(c.validateItem({ kind: 'asset', type: 'cash', name: 'x', history: [{ date: '2026-12-01', value: 5, t: 9 }] }).value.history[0].t, 9);
+});

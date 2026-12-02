@@ -93,6 +93,7 @@
     if (errors.length) return { ok: false, errors };
     const e = { date: r.date, value: round2(value) };
     if (qty !== undefined) { e.qty = qty; e.price = round2(price); }
+    if (Number.isFinite(r.t) && r.t > 0) e.t = r.t; // oluşturulma zamanı: aynı gün sıralaması için
     return { ok: true, errors, value: e };
   }
 
@@ -262,7 +263,7 @@
     if (rate !== null && !(rate >= 0 && rate <= 20)) errors.push('Aylık faiz 0–20 arasında olmalı');
     let history = [];
     for (const e of Array.isArray(r.history) ? r.history : []) {
-      const v = validateEntry({ date: e && e.date, value: e && e.value });
+      const v = validateEntry({ date: e && e.date, value: e && e.value, t: e && e.t });
       if (v.ok) history = upsertEntry(history, v.value);
     }
     if (!history.length) errors.push('Güncel borç girilmeli (borç yoksa 0)');
@@ -500,6 +501,8 @@
     for (const c of EXP_CATS) if (c.kw.some((k) => d.includes(k))) return c.id;
     return 'other';
   }
+  /** Ödeme kaynağı: nakit/banka varlığı, kredi kartı ya da (borç olarak yazılan) kişi kalemi. */
+  const validFrom = (f) => !!f && ['cash', 'bank', 'card', 'person'].includes(f.k) && typeof f.id === 'string' && f.id.length > 0;
   function validateExpense(raw) {
     const r = raw || {}, errors = [];
     const amount = parseAmount(r.amount);
@@ -508,7 +511,8 @@
     if (errors.length) return { ok: false, errors };
     return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), date: r.date, amount: round2(amount), cur: r.cur === 'USD' ? 'USD' : 'TRY',
       cat: EXP_CATS.some((c) => c.id === r.cat) ? r.cat : 'other', note: String(r.note || '').trim().slice(0, 80), src: r.src === 'import' ? 'import' : 'manual',
-      card: typeof r.card === 'string' && r.card ? r.card : null, ...(r.dad === true ? { dad: true } : {}) } };
+      card: typeof r.card === 'string' && r.card ? r.card : null, ...(r.dad === true ? { dad: true } : {}),
+      ...(validFrom(r.from) ? { from: { k: r.from.k, id: r.from.id } } : {}), ...(Number.isFinite(r.t) && r.t > 0 ? { t: r.t } : {}) } };
   }
   const expKey = (e) => `${e.date}|${e.cur}|${e.amount}|${lcTr(e.note)}`;
   /**
@@ -517,8 +521,12 @@
    * (o kartı babam ödediği için bütçeye, rapora ve limitlere girmez).
    */
   function monthExpenses(list, month, rate, dad = false) {
+    return periodExpenses(list, month + '-01', monthEnd(month), rate, dad);
+  }
+  /** from..to (dahil) arası harcamalar; monthExpenses ile aynı biçimde. */
+  function periodExpenses(list, from, to, rate, dad = false) {
     const m = new Map(); let total = 0;
-    for (const e of list) if (e.date.slice(0, 7) === month && !!e.dad === dad) { const v = toTry(e.amount, e.cur, rate); total += v; m.set(e.cat, (m.get(e.cat) || 0) + v); }
+    for (const e of list) if (e.date >= from && e.date <= to && !!e.dad === dad) { const v = toTry(e.amount, e.cur, rate); total += v; m.set(e.cat, (m.get(e.cat) || 0) + v); }
     return { total: round2(total), cats: [...m].map(([cat, v]) => ({ cat, total: round2(v), share: total ? v / total : 0 })).sort((a, b) => b.total - a.total) };
   }
 
@@ -719,6 +727,81 @@
   }
   const newSalt = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 
+  // ---- Dönemler: gün / hafta (Pazartesi başlar) / ay ----
+  const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const weekday = (d) => (new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay() + 6) % 7; // Pzt=0 … Paz=6
+  const weekStart = (d) => addDays(d, -weekday(d));
+  /** period: 'day' | 'week' | 'month'; date içinde bulunduğu dönemin {from, to} aralığı (dahil). */
+  function periodRange(period, date) {
+    if (period === 'day') return { from: date, to: date };
+    if (period === 'week') { const f = weekStart(date); return { from: f, to: addDays(f, 6) }; }
+    const m = monthKey(date);
+    return { from: m + '-01', to: monthEnd(m) };
+  }
+  /** Dönemi n adım ileri/geri kaydırır (ay: gün kısa aya sığdırılır). */
+  function shiftPeriod(period, date, n) {
+    if (period === 'day') return addDays(date, n);
+    if (period === 'week') return addDays(date, 7 * n);
+    const m = shiftMonth(monthKey(date), n);
+    return `${m}-${String(Math.min(Number(date.slice(8)), daysInMonth(m))).padStart(2, '0')}`;
+  }
+
+  // ---- Ödeme kaynağı: bakiyeler harcamalardan türetilir ----
+  // Harcamanın etkisi değer geçmişine YAZILMAZ; kaynağın "etkin" geçmişi = elle girilen son değer + ondan sonraki
+  // harcamaların etkisi. Böylece düzenleme / silme / geri al / kaynak değiştirme kendiliğinden doğru olur ve
+  // geçmişe tarihli harcamalar net servet grafiğinde tutarlı kalır. (KARARLAR K-27)
+  const conv = (a, from, to, rate) => (from === to ? a : from === 'TRY' ? (rate > 0 ? a / rate : 0) : a * (rate > 0 ? rate : 0));
+  /** x (etki), b (elle girilen kayıt)ten sonra mı? Aynı günde oluşturulma zamanına (t) bakılır. */
+  const laterThan = (b, x) => x.date > b.date || (x.date === b.date && (x.t || 0) > (b.t || 0));
+  function deriveHistory(base, deltas, clamp) {
+    const dates = [...new Set([...base.map((e) => e.date), ...deltas.map((x) => x.date)])].sort();
+    const out = [];
+    for (const d of dates) {
+      let b = null;
+      for (const e of base) if (e.date <= d) b = e;
+      if (!b) continue; // kalem o tarihte henüz yoktu
+      let v = b.value;
+      for (const x of deltas) if (x.date <= d && laterThan(b, x)) v += x.delta;
+      v = round2(clamp ? Math.max(0, v) : v);
+      out.push(b.date === d ? { ...b, value: v } : { date: d, value: v });
+    }
+    return out.length ? out : base;
+  }
+  /**
+   * Harcama (from) ve kart ödemeleri (cardPays) etkisini uygular; yeni {items, cards} döner (girdi değişmez).
+   * nakit/banka: − tutar; kredi kartı: + tutar (borç artar); kişi (borç kalemi): + tutar; kart ödemesi: banka −, kart −.
+   */
+  function applyEffects(items, cards, expenses, cardPays, rate) {
+    const D = new Map();
+    const add = (key, x) => { if (!D.has(key)) D.set(key, []); D.get(key).push(x); };
+    const itemCur = new Map(items.map((i) => [i.id, i.cur])), cardCur = new Map(cards.map((c) => [c.id, c.cur]));
+    for (const e of expenses || []) {
+      const f = e.from; if (!f) continue;
+      const ev = { date: e.date, t: e.t };
+      if ((f.k === 'cash' || f.k === 'bank' || f.k === 'person') && itemCur.has(f.id)) add('i:' + f.id, { ...ev, delta: (f.k === 'person' ? 1 : -1) * conv(e.amount, e.cur, itemCur.get(f.id), rate) });
+      else if (f.k === 'card' && cardCur.has(f.id)) add('c:' + f.id, { ...ev, delta: conv(e.amount, e.cur, cardCur.get(f.id), rate) });
+    }
+    for (const p of cardPays || []) {
+      const ev = { date: p.date, t: p.t }, cc = cardCur.get(p.card);
+      if (!cc) continue;
+      add('c:' + p.card, { ...ev, delta: -p.amount });
+      if (itemCur.has(p.bank)) add('i:' + p.bank, { ...ev, delta: -conv(p.amount, cc, itemCur.get(p.bank), rate) });
+    }
+    const wrap = (list, key, debt) => list.map((x) => (D.has(key(x)) ? { ...x, history: deriveHistory(x.history, D.get(key(x)), debt(x)) } : x));
+    return { items: wrap(items, (i) => 'i:' + i.id, (i) => i.kind === 'debt'), cards: wrap(cards, (c) => 'c:' + c.id, () => true) };
+  }
+  /** Kart ödemesi: bankadan karta (iki kalem birlikte). amount kartın para biriminde. */
+  function validateCardPay(raw) {
+    const r = raw || {}, errors = [];
+    const amount = parseAmount(r.amount);
+    if (!(amount > 0) || amount > 1e10) errors.push('Tutar sıfırdan büyük olmalı');
+    if (!isDate(r.date)) errors.push('Tarih geçersiz');
+    if (typeof r.card !== 'string' || !r.card) errors.push('Kart seçilmeli');
+    if (typeof r.bank !== 'string' || !r.bank) errors.push('Banka hesabı seçilmeli');
+    if (errors.length) return { ok: false, errors };
+    return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), date: r.date, amount: round2(amount), card: r.card, bank: r.bank, ...(Number.isFinite(r.t) && r.t > 0 ? { t: r.t } : {}) } };
+  }
+
   // ---- Takvim (.ics) ----
   const icsText = (t) => String(t).replace(/\\/g, '\\\\').replace(/[,;]/g, (m) => '\\' + m).replace(/\r?\n/g, ' ');
   const ymd = (d) => d.replace(/-/g, '');
@@ -779,7 +862,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    addDays, weekStart, periodRange, shiftPeriod, periodExpenses, applyEffects, validateCardPay, buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

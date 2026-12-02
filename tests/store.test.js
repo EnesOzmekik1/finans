@@ -54,7 +54,7 @@ test('sanitize geçersiz kayıtları, tekrar id ve kötü ayarı eler', () => {
 test('yedek: toBackup → parseBackup gidiş dönüşü', () => {
   const d = S.defaults(); d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
   const r = S.parseBackup(S.toBackup(d, '2025-03-01'));
-  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], dropped: 0, prefs: {} });
+  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], cardPays: [], dropped: 0, prefs: {} });
 });
 
 test('parseBackup yanlış dosyayı reddeder, bozuk kayıtları sayar', () => {
@@ -152,4 +152,14 @@ test('kilit ayarı yalnızca geçerli biçimde kabul edilir', () => {
   const ok = { salt: 'a'.repeat(32), hash: 'b'.repeat(64) };
   assert.deepEqual(S.sanitize({ settings: { lock: ok } }).settings.lock, ok);
   assert.equal(S.sanitize({ settings: { lock: { salt: 'x', hash: '1234' } } }).settings.lock, undefined);
+});
+
+test('kart ödemesi, son kaynak ve harcama kaynağı gidiş dönüşü', () => {
+  const CP = { id: 'cp1', date: '2026-12-03', amount: 2000, card: 'k1', bank: 'b1', t: 9 };
+  const EX = { id: 'e1', date: '2026-12-02', amount: 40, cur: 'TRY', cat: 'food', note: '', src: 'manual', card: null, from: { k: 'cash', id: 'c1' }, t: 5 };
+  const d = S.sanitize({ cardPays: [CP, { id: 'x', amount: -1 }], expenses: [EX, { ...EX, id: 'e2', from: { k: 'zzz', id: 'a' } }], settings: { lastSrc: 'cash:c1' } });
+  assert.deepEqual([d.cardPays, d.expenses[0], 'from' in d.expenses[1], d.settings.lastSrc], [[CP], EX, false, 'cash:c1']);
+  assert.equal(S.sanitize({ settings: { lastSrc: 'rastgele' } }).settings.lastSrc, undefined);
+  const r = S.parseBackup(S.toBackup(d, '2026-12-02'));
+  assert.deepEqual([r.cardPays, r.expenses[0].from], [[CP], { k: 'cash', id: 'c1' }]);
 });

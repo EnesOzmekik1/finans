@@ -102,6 +102,12 @@
 ## v22 — Harcama silme/düzenleme görünür (2026-11-30)
 - [x] Kullanıcı "harcama silme düzenleme yok" dedi: özellik vardı (dokun/kaydır) ama Bütçe'nin dibindeydi ve ipucu yoktu. `expRow`: görünür çöp kutusu + dokun-düzenle; Özet'te "Son harcamalar" (son 3, Tümü); listede ipucu. Tarayıcıda denendi (düzenle, sil, geri al); 83 test.
 
+## v23 — Gün/Hafta/Ay + ödeme kaynağı (2026-12-02, ana oturumdan gelen istek)
+- [x] `weekStart` (Pzt), `periodRange`, `shiftPeriod`, `periodExpenses`; Bütçe'de Gün | Hafta | Ay + gezinme; Özet'te bugün/hafta, günlük ortalama, ay sonu tahmini.
+- [x] Ödeme kaynağı: harcamada `from {k,id}` + `t`; bakiyeler `applyEffects` ile TÜRETİLİR (kayda yazılmaz); çizim sırasında `inView` ile data.items/cards etkin değerlerle değiştirilir. Kart ödemesi (`cardPays`), "Babam ödedi (borç)" → "Babama borç", Cüzdan otomatik, son kaynak varsayılan, hızlı eklemede kaynak seçici, "Aynısını tekrar ekle".
+- [x] 95 test (+12: hafta, dönem, nakit/banka/kart/kişi, kur çevrimi, düzenle/sil/kaynak değiştir/geri al, aynı gün t sıralaması, geçmiş tarihli harcama, kart ödemesi). Tarayıcıda 393×852 açık/koyu; konsol temiz.
+- Bilinen sınır: negatif nakit (Cüzdan) uyarı vermeden eksiye düşer; harcama ve elle değer güncellemesi aynı kalemde birlikte kullanılırsa elle değer "gerçek" sayılır (K-27).
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
