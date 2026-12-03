@@ -6,7 +6,7 @@
   const KEY = 'ft.v2';
   const APP = 'finans';
 
-  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], loans: [], goals: [], expenses: [], incomes: [], extras: [], cardPays: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null, hide: false, onboarded: false }, market: null });
+  const defaults = () => ({ v: 2, items: [], payments: [], cards: [], scores: [], loans: [], goals: [], expenses: [], incomes: [], extras: [], cardPays: [], flows: [], settings: { theme: 'auto', lastBackup: null, rate: null, rateDate: null, rateSrc: null, hide: false, onboarded: false }, market: null });
 
   /** Puanlar: geçerliler, tarih başına bir (son yazılan), sıralı. */
   const cleanScores = (list) => (Array.isArray(list) ? list : []).map(calc.validateScore).filter((r) => r.ok)
@@ -32,6 +32,7 @@
     d.incomes = clean(raw.incomes, calc.validateIncome);
     d.extras = clean(raw.extras, calc.validateExtra);
     d.cardPays = clean(raw.cardPays, calc.validateCardPay);
+    d.flows = clean(raw.flows, calc.validateFlow);
     const s = raw.settings || {};
     if (Number(s.rate) > 1 && Number(s.rate) < 10000 && calc.isDate(s.rateDate)) {
       Object.assign(d.settings, { rate: Number(s.rate), rateDate: s.rateDate, rateSrc: s.rateSrc === 'manual' ? 'manual' : 'api' });
@@ -70,7 +71,7 @@
   }
 
   /** Yedek dosyasının metni (okunaklı JSON). */
-  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras, cardPays: data.cardPays,
+  const toBackup = (data, date) => JSON.stringify({ app: APP, v: 2, exported: date, items: data.items, payments: data.payments, cards: data.cards, scores: data.scores, loans: data.loans, goals: data.goals, expenses: data.expenses, incomes: data.incomes, extras: data.extras, cardPays: data.cardPays, flows: data.flows,
     // tercihler: kategori limitleri, borç planı, kur (tema hariç)
     prefs: { limits: data.settings.limits, payoff: data.settings.payoff, rate: data.settings.rate, rateDate: data.settings.rateDate, rateSrc: data.settings.rateSrc } }, null, 1);
 
@@ -81,7 +82,7 @@
     if (!o || o.app !== APP || o.v !== 2) throw new Error('Bu bir Finans v2 yedeği değil');
     const d = sanitize({ ...o, settings: o.prefs || {} });
     const n = (k) => (Array.isArray(o[k]) ? o[k].length : 0);
-    const K = ['items', 'payments', 'cards', 'scores', 'loans', 'goals', 'expenses', 'incomes', 'extras', 'cardPays'];
+    const K = ['items', 'payments', 'cards', 'scores', 'loans', 'goals', 'expenses', 'incomes', 'extras', 'cardPays', 'flows'];
     const dropped = K.reduce((a, k) => a + n(k) - d[k].length, 0);
     const st = d.settings;
     const prefs = {};

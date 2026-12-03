@@ -714,3 +714,21 @@ test('değer kaydı ve harcama zaman damgası/kaynak doğrulanır', () => {
   assert.equal('from' in c.validateExpense({ amount: 1, date: '2026-12-01', from: { k: 'zzz', id: 'a' } }).value, false);
   assert.equal(c.validateItem({ kind: 'asset', type: 'cash', name: 'x', history: [{ date: '2026-12-01', value: 5, t: 9 }] }).value.history[0].t, 9);
 });
+
+test('ödendi/alındı: kaynak bakiyesi, kart borcu, geri alma, ek gelir', () => {
+  const bank = c.validateItem({ kind: 'asset', type: 'bank', name: 'B', history: [{ date: '2026-12-01', value: 8000 }] }).value;
+  const card = c.validateCard({ name: 'K', limit: 10000, closeDay: 1, dueDay: 10, history: [{ date: '2026-12-01', value: 5000 }] }).value;
+  const kira = c.validatePayment({ name: 'Kira', amount: 1000, day: 1, from: { k: 'bank', id: bank.id } }).value;
+  const net = c.validatePayment({ name: 'Net', amount: 200, day: 1, from: { k: 'card', id: card.id } }).value;
+  const burs = c.validateIncome({ name: 'Burs', amount: 3000, day: 1, from: { k: 'bank', id: bank.id } }).value;
+  const ek = c.validateExtra({ amount: 500, date: '2026-12-02', from: { k: 'bank', id: bank.id } }).value;
+  let f = c.setFlow([], kira, '2026-12', true, '2026-12-03', 1, false);
+  f = c.setFlow(f, net, '2026-12', true, '2026-12-03', 2, false);
+  f = c.setFlow(f, burs, '2026-12', true, '2026-12-03', 3, true);
+  const now = (fl, ex) => { const r = c.applyEffects([bank], [card], [], [], 50, fl, ex); return [r.items[0].history.at(-1).value, r.cards[0].history.at(-1).value]; };
+  assert.deepEqual(now(f, [ek]), [10500, 5200]);
+  assert.deepEqual(now(c.setFlow(f, kira, '2026-12', false), []), [11000, 5200]);
+  assert.deepEqual(f.map((x) => c.validateFlow(x).value), f);
+  assert.equal(c.setFlow([], { id: 'x', amount: 1 }, '2026-12', true, '2026-12-03', 1).length, 0);
+  assert.equal('from' in c.validateIncome({ ...burs, from: { k: 'card', id: card.id } }).value, false);
+});

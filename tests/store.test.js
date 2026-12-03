@@ -54,7 +54,7 @@ test('sanitize geçersiz kayıtları, tekrar id ve kötü ayarı eler', () => {
 test('yedek: toBackup → parseBackup gidiş dönüşü', () => {
   const d = S.defaults(); d.items.push(IT); d.payments.push(PY); d.cards.push(CD); d.scores.push(SC);
   const r = S.parseBackup(S.toBackup(d, '2025-03-01'));
-  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], cardPays: [], dropped: 0, prefs: {} });
+  assert.deepEqual(r, { items: [IT], payments: [PY], cards: [CD], scores: [SC], loans: [], goals: [], expenses: [], incomes: [], extras: [], cardPays: [], flows: [], dropped: 0, prefs: {} });
 });
 
 test('parseBackup yanlış dosyayı reddeder, bozuk kayıtları sayar', () => {

@@ -108,6 +108,11 @@
 - [x] 95 test (+12: hafta, dönem, nakit/banka/kart/kişi, kur çevrimi, düzenle/sil/kaynak değiştir/geri al, aynı gün t sıralaması, geçmiş tarihli harcama, kart ödemesi). Tarayıcıda 393×852 açık/koyu; konsol temiz.
 - Bilinen sınır: negatif nakit (Cüzdan) uyarı vermeden eksiye düşer; harcama ve elle değer güncellemesi aynı kalemde birlikte kullanılırsa elle değer "gerçek" sayılır (K-27).
 
+## v24 (2026-12-03): ödendi/alındı bakiyeye yansır
+- [x] Sabit ödemede kaynak (nakit/banka/kredi kartı), gelirde ve ek gelirde yatacağı hesap (nakit/banka). "Ödendi/alındı" bakiyeyi/kart borcunu günceller, tik kalkınca geri alınır. Hareketler `flows` listesinde; kayıt silinse de kalır. Ek gelir silinirse bakiye geri alınır.
+- [x] 96 test; tarayıcıda banka, kart, burs, ek gelir denendi, konsol temiz.
+- Bilinen sınır: karttan ödenen sabit ödeme "puan için kullanım" sayılmaz.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

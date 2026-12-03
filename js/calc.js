@@ -182,6 +182,7 @@
     const paid = [...new Set((Array.isArray(r.paid) ? r.paid : []).filter(isMonth))].sort();
     const v = { id: typeof r.id === 'string' && r.id ? r.id : makeId(), name, amount: round2(amount), day, note: String(r.note || '').trim().slice(0, 200), paid };
     if (r.sub === true) { v.sub = true; v.trial = r.trial || null; }
+    if (validFrom(r.from) && r.from.k !== 'person') v.from = { k: r.from.k, id: r.from.id };
     return { ok: true, errors, value: v };
   }
 
@@ -622,13 +623,32 @@
   /** Düzenli gelir: sabit ödeme gibi (ad, tutar, ayın günü, alındı ayları) + para birimi. */
   function validateIncome(raw) {
     const v = validatePayment(raw);
-    if (v.ok) v.value.cur = raw && raw.cur === 'USD' ? 'USD' : 'TRY';
+    if (v.ok) { v.value.cur = raw && raw.cur === 'USD' ? 'USD' : 'TRY'; cashBankOnly(v.value); }
     return v;
   }
+  /** Gelir yalnızca nakit/banka hesabına yatar. */
+  const cashBankOnly = (v) => { if (v.from && v.from.k !== 'cash' && v.from.k !== 'bank') delete v.from; };
+
+  /**
+   * "Ödendi/alındı" işaretinin para hareketi. flows'tan bu kaydın o ayki hareketini çıkarır; on ve kayıtta kaynak
+   * varsa yenisini ekler. Hareket kayıttan ayrı durur: kayıt sonradan silinse de ödenen para geri gelmez.
+   */
+  function setFlow(flows, rec, month, on, date, t, inc) {
+    const id = `${rec.id}:${month}`, rest = flows.filter((f) => f.id !== id);
+    if (!on || !rec.from) return rest;
+    return [...rest, { id, date, t, amount: rec.amount, cur: rec.cur || 'TRY', from: rec.from, ...(inc ? { inc: true } : {}) }];
+  }
+  function validateFlow(raw) {
+    const v = validateExpense(raw);
+    if (!v.ok || !v.value.from || typeof raw.id !== 'string') return { ok: false, errors: ['Hareket geçersiz'] };
+    const { id, date, t, amount, cur, from } = v.value;
+    return { ok: true, errors: [], value: { id, date, t, amount, cur, from, ...(raw.inc === true ? { inc: true } : {}) } };
+  }
+
   /** Tek seferlik (ek) gelir. */
   function validateExtra(raw) {
     const v = validateExpense({ ...(raw || {}), cat: 'other' });
-    if (v.ok) { v.value.cat = INC_CATS.some((c) => c.id === (raw && raw.cat)) ? raw.cat : 'other'; delete v.value.src; delete v.value.card; }
+    if (v.ok) { v.value.cat = INC_CATS.some((c) => c.id === (raw && raw.cat)) ? raw.cat : 'other'; delete v.value.src; delete v.value.card; cashBankOnly(v.value); }
     return v;
   }
 
@@ -769,16 +789,18 @@
   }
   /**
    * Harcama (from) ve kart ödemeleri (cardPays) etkisini uygular; yeni {items, cards} döner (girdi değişmez).
-   * nakit/banka: − tutar; kredi kartı: + tutar (borç artar); kişi (borç kalemi): + tutar; kart ödemesi: banka −, kart −.
+   * gelir (extras, inc hareketi): + tutar; nakit/banka: − tutar; kredi kartı: + tutar (borç artar); kişi (borç kalemi): + tutar; kart ödemesi: banka −, kart −.
    */
-  function applyEffects(items, cards, expenses, cardPays, rate) {
+  function applyEffects(items, cards, expenses, cardPays, rate, flows, extras) {
     const D = new Map();
     const add = (key, x) => { if (!D.has(key)) D.set(key, []); D.get(key).push(x); };
     const itemCur = new Map(items.map((i) => [i.id, i.cur])), cardCur = new Map(cards.map((c) => [c.id, c.cur]));
-    for (const e of expenses || []) {
+    const incoming = (extras || []).map((e) => ({ ...e, inc: true }));
+    for (const e of [...(expenses || []), ...(flows || []), ...incoming]) {
       const f = e.from; if (!f) continue;
       const ev = { date: e.date, t: e.t };
-      if ((f.k === 'cash' || f.k === 'bank' || f.k === 'person') && itemCur.has(f.id)) add('i:' + f.id, { ...ev, delta: (f.k === 'person' ? 1 : -1) * conv(e.amount, e.cur, itemCur.get(f.id), rate) });
+      if (e.inc) { if (itemCur.has(f.id)) add('i:' + f.id, { ...ev, delta: conv(e.amount, e.cur, itemCur.get(f.id), rate) }); }
+      else if ((f.k === 'cash' || f.k === 'bank' || f.k === 'person') && itemCur.has(f.id)) add('i:' + f.id, { ...ev, delta: (f.k === 'person' ? 1 : -1) * conv(e.amount, e.cur, itemCur.get(f.id), rate) });
       else if (f.k === 'card' && cardCur.has(f.id)) add('c:' + f.id, { ...ev, delta: conv(e.amount, e.cur, cardCur.get(f.id), rate) });
     }
     for (const p of cardPays || []) {
@@ -862,7 +884,7 @@
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
     TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    addDays, weekStart, periodRange, shiftPeriod, periodExpenses, applyEffects, validateCardPay, buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    addDays, weekStart, periodRange, shiftPeriod, periodExpenses, applyEffects, setFlow, validateFlow, validateCardPay, buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;
