@@ -102,6 +102,14 @@
     return [...(history || []).filter((e) => e.date !== entry.date), entry].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
 
+  /** Beklemede (satışta / yatacağı belirsiz) varlık toplamlara girmez. Alacak ve Diğer varsayılan beklemededir. */
+  const waitsByDefault = (type) => type === 'receivable' || type === 'other';
+  function waitField(kind, r) {
+    if (kind !== 'asset') return {};
+    const w = typeof r.wait === 'boolean' ? r.wait : waitsByDefault(r.type);
+    return w || waitsByDefault(r.type) ? { wait: w } : {};
+  }
+
   /** Varlık/borç kalemini doğrular. raw.history: değer kayıtları (en az bir geçerli). */
   function validateItem(raw) {
     const errors = [];
@@ -120,7 +128,7 @@
     if (!history.length) errors.push('Geçerli bir değer girilmeli');
     if (errors.length) return { ok: false, errors };
     return { ok: true, errors, value: { id: typeof r.id === 'string' && r.id ? r.id : makeId(), kind, type: r.type, cur: r.cur === 'USD' ? 'USD' : 'TRY', name, note: String(r.note || '').trim().slice(0, 200), history,
-      ...(LINKS.includes(r.link) && r.cur !== 'USD' ? { link: r.link } : {}) } };
+      ...(LINKS.includes(r.link) && r.cur !== 'USD' ? { link: r.link } : {}), ...waitField(kind, r) } };
   }
 
   const lastEntry = (item) => item.history[item.history.length - 1];
@@ -136,7 +144,7 @@
   /** list: varlık/borç kalemleri (+ asDebt(kart)); $ kalemler rate ile ₺'ye çevrilir. */
   function netWorthAt(items, date, rate) {
     let assets = 0, debts = 0;
-    for (const it of items) { const v = toTry(valueAt(it, date), it.cur, rate); if (it.kind === 'debt') debts += v; else assets += v; }
+    for (const it of items) { if (it.wait) continue; const v = toTry(valueAt(it, date), it.cur, rate); if (it.kind === 'debt') debts += v; else assets += v; }
     return { assets: round2(assets), debts: round2(debts), net: round2(assets - debts) };
   }
 
@@ -150,7 +158,7 @@
   /** Varlıkların türe göre dağılımı (borçlar hariç), büyükten küçüğe. */
   function byType(items, date, rate) {
     const map = new Map();
-    for (const it of items) if (it.kind === 'asset') map.set(it.type, (map.get(it.type) || 0) + toTry(valueAt(it, date), it.cur, rate));
+    for (const it of items) if (it.kind === 'asset' && !it.wait) map.set(it.type, (map.get(it.type) || 0) + toTry(valueAt(it, date), it.cur, rate));
     const total = [...map.values()].reduce((a, b) => a + b, 0);
     return [...map].filter(([, v]) => v > 0)
       .map(([type, v]) => ({ type, total: round2(v), share: total ? v / total : 0 }))
@@ -161,7 +169,7 @@
   function change(items, today, rate) {
     const prevDate = monthEnd(shiftMonth(monthKey(today), -1));
     const now = netWorthAt(items, today, rate).net, prev = netWorthAt(items, prevDate, rate).net;
-    const hasPrev = items.some((it) => it.history.length && it.history[0].date <= prevDate);
+    const hasPrev = items.some((it) => !it.wait && it.history.length && it.history[0].date <= prevDate);
     const diff = round2(now - prev);
     return { now, prev, diff, pct: hasPrev && prev !== 0 ? diff / Math.abs(prev) : null, hasPrev };
   }
@@ -515,6 +523,16 @@
       card: typeof r.card === 'string' && r.card ? r.card : null, ...(r.dad === true ? { dad: true } : {}),
       ...(validFrom(r.from) ? { from: { k: r.from.k, id: r.from.id } } : {}), ...(Number.isFinite(r.t) && r.t > 0 ? { t: r.t } : {}) } };
   }
+  /** Hızlı harcama önerileri: elle girilmiş notlu ₺ harcamalar; en sık, sonra en yeni. Tutar ve kategori son kayıttan. */
+  function quickNotes(expenses, n = 4) {
+    const map = new Map();
+    for (const e of [...expenses].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.t || 0) - (b.t || 0)))) {
+      if (!e.note || e.src !== 'manual' || e.dad || e.cur !== 'TRY') continue;
+      const k = lcTr(e.note), old = map.get(k);
+      map.delete(k); map.set(k, { note: e.note, amount: e.amount, cat: e.cat, count: old ? old.count + 1 : 1 });
+    }
+    return [...map.values()].reverse().sort((a, b) => b.count - a.count).slice(0, n);
+  }
   const expKey = (e) => `${e.date}|${e.cur}|${e.amount}|${lcTr(e.note)}`;
   /**
    * Ayın harcamaları (₺'ye çevrilmiş) kategoriye göre, büyükten küçüğe.
@@ -670,6 +688,30 @@
     const spend = round2(ex.total + fixed + loanTotal);
     return { month, income, recurring: sum(rec), extra: sum(ext), rec, ext, expenses: ex.total, cats: ex.cats, fixed, loans, loanTotal, spend,
       net: round2(income - spend), saving: income > 0 ? (income - spend) / income : null };
+  }
+  /**
+   * Yıl özeti, yalnız gerçekleşenler: alındı gelirler + ek gelirler; harcamalar + ödendi sabit ödemeler + vadesi gelmiş
+   * taksitler. İlk kayıt ayından önceki ve gelecek aylar yok. d: store verisi; tutarlar ₺.
+   */
+  function yearReport(d, year, rate, today) {
+    const marks = [...(d.expenses || []), ...(d.extras || [])].map((e) => monthKey(e.date))
+      .concat([...(d.incomes || []), ...(d.payments || [])].flatMap((x) => x.paid));
+    const now = monthKey(today), first = marks.sort()[0] || now, months = [], cats = new Map();
+    for (let i = 1; i <= 12; i++) {
+      const m = `${year}-${String(i).padStart(2, '0')}`;
+      if (m < first || m > now) continue;
+      const T = (list) => list.reduce((a, x) => a + toTry(x.amount, x.cur || 'TRY', rate), 0);
+      const ex = monthExpenses(d.expenses || [], m, rate);
+      for (const c of ex.cats) cats.set(c.cat, (cats.get(c.cat) || 0) + c.total);
+      const income = round2(T((d.incomes || []).filter((x) => isPaid(x, m))) + T((d.extras || []).filter((e) => monthKey(e.date) === m)));
+      const loans = (d.loans || []).flatMap((l) => loanPlan(l).rows.filter((r) => monthKey(r.date) === m && r.date <= today)).reduce((a, r) => a + r.payment, 0);
+      const spend = round2(ex.total + T((d.payments || []).filter((p) => isPaid(p, m))) + loans);
+      months.push({ month: m, income, spend, net: round2(income - spend) });
+    }
+    const sum = (k) => round2(months.reduce((a, x) => a + x[k], 0));
+    const top = months.reduce((a, x) => (x.spend > (a ? a.spend : 0) ? x : a), null);
+    return { year, firstYear: Number(first.slice(0, 4)), months, income: sum('income'), spend: sum('spend'), net: sum('net'), top,
+      cats: [...cats].map(([cat, total]) => ({ cat, total: round2(total) })).sort((a, b) => b.total - a.total) };
   }
   /** Raporu CSV'ye çevirir (Excel/Numbers açar; ; ayraç, UTF-8 BOM). */
   function reportCSV(r, labels) {
@@ -882,9 +924,9 @@
 
   const api = {
     round2, isDate, isMonth, monthKey, shiftMonth, daysInMonth, monthEnd, todayStr, daysBetween, makeId, parseAmount,
-    TYPES, typeInfo, typesOf, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
+    TYPES, typeInfo, typesOf, waitsByDefault, CURS, toTry, parseRate, MARKET, parseMarket, LINKS, revalue, validateEntry, upsertEntry, validateItem, lastEntry, valueAt, netWorthAt, monthlyNetWorth, byType, change,
     validatePayment, monthTotal, dueDate, isPaid, togglePaid, upcoming, paidSummary, add, replace, remove,
-    addDays, weekStart, periodRange, shiftPeriod, periodExpenses, applyEffects, setFlow, validateFlow, validateCardPay, buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
+    addDays, weekStart, periodRange, shiftPeriod, periodExpenses, applyEffects, setFlow, validateFlow, validateCardPay, buildICS, monthlyRule, hashPin, newSalt, validPin, subsSummary, spendInsight, categoryBudgets, forecast, INC_CATS, validateIncome, validateExtra, monthReport, yearReport, reportCSV, LOAN_TYPES, effRate, installment, addMonths, validateLoan, loanPlan, loanStatus, loanAsDebt, validateGoal, goalProgress, EXP_CATS, guessCat, validateExpense, quickNotes, expKey, monthExpenses, parseMoneyFlex, parseDateFlex, csvRows, parseStatement, mergeExpenses, validateCard, cycleOf, cycleSpend, keepStatus, creditReport, payoffPlan, asDebt, utilLevel, utilization, payDownTo, nextClose, asPayment, onTimeStreak, avgAgeYears, validateScore,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else (root.FT = root.FT || {}).calc = api;

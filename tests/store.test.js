@@ -163,3 +163,8 @@ test('kart ödemesi, son kaynak ve harcama kaynağı gidiş dönüşü', () => {
   const r = S.parseBackup(S.toBackup(d, '2026-12-02'));
   assert.deepEqual([r.cardPays, r.expenses[0].from], [[CP], { k: 'cash', id: 'c1' }]);
 });
+
+test('stil ayarı yalnızca bilinen değerleri tutar', () => {
+  assert.equal(S.sanitize({ settings: { style: 'wallet' } }).settings.style, 'wallet');
+  assert.equal('style' in S.sanitize({ settings: { style: 'x' } }).settings, false);
+});

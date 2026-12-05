@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html data-style="premium" lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -26,10 +26,11 @@
   <header class="large"><h1>Özet</h1>
     <button class="txt strong gear" data-go="settings">Ayarlar</button></header>
   <div class="hero-card" id="hero">
-    <button type="button" class="eye" id="eye" aria-label="Tutarları gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+    <button type="button" class="eye" id="eye" aria-label="Net serveti gizle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
     <p class="cap" id="net-cap">Net servet</p>
     <p class="big" id="net"></p>
     <p class="delta" id="delta"></p>
+    <svg id="spark" viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true"><path id="spark-a"/><path id="spark-l"/></svg>
     <div class="pair">
       <div><span class="cap">Varlıklar</span><b id="assets"></b></div>
       <div><span class="cap">Borçlar</span><b id="debts"></b></div>
@@ -39,6 +40,8 @@
   <div class="ticker" id="ticker"></div>
   <div class="quick" id="quick">
     <label class="q-amt"><span>₺</span><input id="q-amt" inputmode="decimal" placeholder="Hızlı harcama" autocomplete="off" aria-label="Hızlı harcama tutarı"></label>
+    <input id="q-note" class="q-note" maxlength="80" placeholder="Not (isteğe bağlı)" autocomplete="off" aria-label="Hızlı harcama notu">
+    <div class="q-sugg" id="q-sugg" role="group" aria-label="Sık harcamalar" hidden></div>
     <label class="q-src"><span>Ödeme</span><select id="q-src" aria-label="Ödeme kaynağı"></select></label>
     <div class="q-cats" id="q-cats" role="group" aria-label="Kategoriye dokununca kaydedilir"></div>
   </div>
@@ -94,7 +97,7 @@
   <div class="seg per" id="exp-per" role="tablist" aria-label="Dönem"><button type="button" data-v="day">Gün</button><button type="button" data-v="week">Hafta</button><button type="button" data-v="month">Ay</button></div>
   <div class="month" id="exp-month"></div>
   <div class="hero-card rep" id="rep"></div>
-  <div class="group share-rep"><button class="cell link center" id="rep-share">Aylık raporu paylaş (Excel / CSV)</button></div>
+  <div class="group share-rep"><button class="cell link center" id="rep-pdf">PDF ekstre (seçili ay)</button><button class="cell link center" id="rep-share">Excel / CSV olarak paylaş</button></div>
   <div id="fc"></div>
   <div id="rep-out"></div>
   <h2 class="gh">Gelirler</h2>
@@ -139,6 +142,9 @@
   <div class="group cal"><button class="cell link center" data-ics>Ödemeleri takvime aktar</button></div>
   <div id="pays"></div>
   <p class="foot">Ödediğinizde anahtarı açın; işaret her ay yeniden başlar.</p>
+  <h2 class="gh big-gh">Yıl özeti</h2>
+  <div id="year"></div>
+  <p class="foot">Yalnız gerçekleşenler: alındı gelirler, ödendi sabit ödemeler, harcamalar ve günü gelmiş kredi taksitleri.</p>
 </section>
 
 <!-- KREDİ (hesaplama ve takip) -->
@@ -176,12 +182,20 @@
   <p class="foot">Sabit ödemeler ile kartların son ödeme ve hesap kesim günleri, her ay tekrarlayan etkinlikler olarak iPhone Takvimi'ne eklenir. Takvim bir gün önce ve o sabah 09:00'da bildirim gönderir. Ödemeleri değiştirince yeniden aktarın; önce Takvim'deki "Finans ödemeleri" etkinliklerini silin, yoksa çift görünür.</p>
   <h2 class="gh">Görünüm</h2>
   <div class="group pad">
+    <div class="seg" id="style" role="radiogroup" aria-label="Stil">
+      <button type="button" data-v="premium">Koyu premium</button>
+      <button type="button" data-v="wallet">Renkli cüzdan</button>
+      <button type="button" data-v="classic">Klasik</button>
+    </div>
+  </div>
+  <div class="group pad gap" id="theme-box">
     <div class="seg" id="theme" role="radiogroup" aria-label="Tema">
       <button type="button" data-v="auto">Otomatik</button>
       <button type="button" data-v="light">Açık</button>
       <button type="button" data-v="dark">Koyu</button>
     </div>
   </div>
+  <div class="group gap"><label class="cell"><span>Tüm tutarları gizle</span><span class="switch"><input type="checkbox" id="hide-all" aria-label="Tüm tutarları gizle"><i></i></span></label></div>
   <h2 class="gh">Yedekleme</h2>
   <div class="group">
     <button class="cell link" id="export">Yedeği dışa aktar (JSON)</button>
@@ -239,6 +253,7 @@
       <label class="cell" data-for="card"><span>Son ödeme günü</span><input name="dueDay" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
       <label class="cell" data-for="card"><span>Puan için her ay kullan</span><span class="switch"><input type="checkbox" name="keep" aria-label="Puan için her ay kullan"><i></i></span></label>
       <label class="cell" data-for="card"><span>Açılış tarihi</span><input name="opened" type="date"></label>
+      <label class="cell" data-for="wait"><span>Beklemede (toplama katma)</span><span class="switch"><input type="checkbox" name="wait" aria-label="Beklemede, toplama katma"><i></i></span></label>
       <label class="cell" data-for="link"><span>Fiyat kaynağı</span><select name="link"><option value="">Elle gireceğim</option><option value="GRA">Gram altın (piyasa)</option><option value="CEYREKALTIN">Çeyrek altın (piyasa)</option><option value="USD">Dolar kuru (piyasa)</option><option value="EUR">Euro kuru (piyasa)</option></select></label>
       <label class="cell" data-for="item"><span>Tarih</span><input name="date" type="date" required></label>
       <label class="cell" data-for="expsrc"><span id="src-lbl">Ödeme kaynağı</span><select name="psrc"></select></label>
@@ -247,7 +262,7 @@
       <label class="cell" data-for="sub"><span>Abonelik</span><span class="switch"><input type="checkbox" name="sub" aria-label="Abonelik"><i></i></span></label>
       <label class="cell" data-for="trial"><span>Deneme bitişi</span><input name="trial" type="date"></label>
       <label class="cell" data-for="pay"><span>Ayın günü</span><input name="day" inputmode="numeric" maxlength="2" placeholder="1–31" autocomplete="off"></label>
-      <label class="cell"><span>Not</span><input name="note" maxlength="200" placeholder="İsteğe bağlı" autocomplete="off"></label>
+      <label class="cell" data-for="note"><span>Not</span><input name="note" maxlength="200" placeholder="İsteğe bağlı" autocomplete="off"></label>
     </div>
     <p class="mini-note" id="s-hint"></p>
     <p class="err" id="s-err" role="alert"></p>
@@ -298,6 +313,7 @@
 <script src="js/calc.js"></script>
 <script src="js/store.js"></script>
 <script src="js/charts.js"></script>
+<script src="js/pdf.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

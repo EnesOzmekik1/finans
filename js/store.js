@@ -46,7 +46,9 @@
       } catch (e) { /* bozuk → yok say */ }
     }
     if (['light', 'dark', 'auto'].includes(s.theme)) d.settings.theme = s.theme;
+    if (s.style === 'wallet' || s.style === 'classic') d.settings.style = s.style; // yoksa koyu premium
     d.settings.hide = s.hide === true;
+    if (s.hideNet === true) d.settings.hideNet = true; // yalnız büyük toplamlar
     if (s.lock && /^[0-9a-f]{32}$/.test(s.lock.salt) && /^[0-9a-f]{64}$/.test(s.lock.hash)) d.settings.lock = { salt: s.lock.salt, hash: s.lock.hash };
     if (s.usd === true) d.settings.usd = true; // net serveti $ göster
     if (typeof s.lastSrc === 'string' && /^(cash|bank|card):[\w-]{1,40}$|^dad(:debt)?$/.test(s.lastSrc)) d.settings.lastSrc = s.lastSrc; // son kullanılan ödeme kaynağı

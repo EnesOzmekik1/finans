@@ -113,6 +113,29 @@
 - [x] 96 test; tarayıcıda banka, kart, burs, ek gelir denendi, konsol temiz.
 - Bilinen sınır: karttan ödenen sabit ödeme "puan için kullanım" sayılmaz.
 
+## v25 (2026-12-05): satışta/beklemede + yalnız net serveti gizleme
+- [x] Varlıkta "Beklemede" anahtarı (Alacak ve Diğer varsayılan açık, mevcut kayıtlar dahil); toplam, dağılım ve grafiklere girmez. "✓ Satıldı / Yattı": tutar + nakit/banka seçilir, hesaba eklenir (`flows`), kalem kalkar; Geri al var.
+- [x] Göz yalnız büyük toplamları gizler (`hideNet`); "Tüm tutarları gizle" Ayarlar'da.
+- [x] 97 test; tarayıcıda 393×852 denendi, konsol temiz.
+
+## v26 (2026-12-05): PDF ekstre
+- [x] Bütçe → "PDF ekstre (seçili ay)": `js/pdf.js` (kütüphanesiz, canvas→JPEG→PDF). Özet, gelirler, sabit ödemeler, taksitler, harcama dökümü, kategoriler, babamın kartı ayrı. CSV duruyor.
+- [x] 99 test; üretilen 2 sayfalık PDF gözle kontrol edildi. Gerçek iPhone paylaşım menüsü denenmedi.
+
+## v27 (2026-12-05): hızlı harcama notu + koyu premium Özet (önizleme)
+- [x] Not alanı, sık harcama önerileri (`calc.quickNotes`); öneriye dokun → tutar/not/kategori dolar.
+- [x] Koyu premium görünüm yalnız Özet'te (`html[data-tab]`), net servet kartında 12 aylık çizgi. Onaylanırsa diğer sekmelere yayılacak.
+- [x] 100 test; tarayıcıda 393×852 denendi, konsol temiz. iPhone'da durum çubuğu rengi denenmedi.
+
+## v28 (2026-12-05): seçilebilir stil
+- [x] Ayarlar → Görünüm: Koyu premium (varsayılan) · Renkli cüzdan · Klasik (otomatik/açık/koyu yalnız klasikte). Tüm sekmeler.
+- [x] 101 test; tarayıcıda üç stil ve sekmeler denendi, konsol temiz.
+
+## v29 (2026-12-05): yedek hatırlatması + yıl özeti
+- [x] Özet'in en üstünde haftalık yedek uyarısı; dokununca doğrudan paylaşım menüsü (Dosyalara Kaydet → iCloud Drive). Otomatik yedek yok.
+- [x] Bütçe sonunda "Yıl özeti" (`calc.yearReport`): yalnız gerçekleşenler, ilk kayıt ayından bugüne; en pahalı ay, ilk 3 kategori, ay ay net.
+- [x] 102 test; tarayıcıda denendi, konsol temiz.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).

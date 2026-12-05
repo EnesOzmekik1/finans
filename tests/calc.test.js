@@ -413,7 +413,8 @@ test('alacak varlık türü', () => {
   assert.ok(c.typesOf('asset').some((t) => t.id === 'receivable'));
   const a = c.validateItem({ kind: 'asset', type: 'receivable', name: "Ahmet'in borcu", history: [E('2026-11-29', '2.500')] });
   assert.ok(a.ok);
-  assert.equal(c.netWorthAt([a.value], '2026-11-29').net, 2500);
+  assert.equal(c.netWorthAt([a.value], '2026-11-29').net, 0, 'beklemede: toplama girmez');
+  assert.equal(c.netWorthAt([{ ...a.value, wait: false }], '2026-11-29').net, 2500);
 });
 
 test('validateIncome / validateExtra', () => {
@@ -731,4 +732,38 @@ test('ödendi/alındı: kaynak bakiyesi, kart borcu, geri alma, ek gelir', () =>
   assert.deepEqual(f.map((x) => c.validateFlow(x).value), f);
   assert.equal(c.setFlow([], { id: 'x', amount: 1 }, '2026-12', true, '2026-12-03', 1).length, 0);
   assert.equal('from' in c.validateIncome({ ...burs, from: { k: 'card', id: card.id } }).value, false);
+});
+
+test('beklemedeki varlık toplama girmez; satılınca hesaba eklenir', () => {
+  const mk = (type, value, extra) => c.validateItem({ kind: 'asset', type, name: type, history: [{ date: '2026-12-01', value }], ...extra }).value;
+  const bank = mk('bank', 1000), car = mk('vehicle', 500, { wait: true }), bonus = mk('receivable', 200), own = mk('other', 50, { wait: false });
+  assert.deepEqual([bank.wait, car.wait, bonus.wait, own.wait], [undefined, true, true, false]);
+  assert.equal(c.validateItem(own).value.wait, false);
+  const all = [bank, car, bonus, own];
+  assert.equal(c.netWorthAt(all, '2026-12-05').assets, 1050);
+  assert.deepEqual(c.byType(all, '2026-12-05').map((x) => x.type), ['bank', 'other']);
+  const flow = { id: 'sold:' + car.id, date: '2026-12-05', t: 1, amount: 450, cur: 'TRY', from: { k: 'bank', id: bank.id }, inc: true };
+  assert.deepEqual(c.validateFlow(flow).value, flow);
+  assert.equal(c.netWorthAt(c.applyEffects([bank], [], [], [], 50, [flow]).items, '2026-12-05').assets, 1450);
+});
+
+test('hızlı harcama önerileri: sıklık, son tutar, ekstre ve notsuzlar hariç', () => {
+  const e = (note, amount, date, x) => c.validateExpense({ note, amount, date, cat: 'food', ...x }).value;
+  const q = c.quickNotes([e('Kahve', 100, '2026-12-01'), e('kahve', 120, '2026-12-03'), e('Simit', 20, '2026-12-04'),
+    e('', 5, '2026-12-04'), e('OPET', 900, '2026-12-04', { src: 'import' })]);
+  assert.deepEqual(q.map((x) => [x.note, x.amount, x.count]), [['kahve', 120, 2], ['Simit', 20, 1]]);
+});
+
+test('yıl özeti: yalnız gerçekleşenler, ilk kayıttan bugüne', () => {
+  const d = {
+    incomes: [c.validateIncome({ name: 'Burs', amount: 3000, day: 1, paid: ['2026-11'] }).value],
+    payments: [c.validatePayment({ name: 'Kira', amount: 1000, day: 1, paid: ['2026-11'] }).value],
+    expenses: [c.validateExpense({ amount: 200, date: '2026-11-03', cat: 'food' }).value, c.validateExpense({ amount: 50, date: '2026-12-02', cat: 'market' }).value,
+      c.validateExpense({ amount: 999, date: '2026-12-02', dad: true }).value],
+    extras: [], loans: [],
+  };
+  const r = c.yearReport(d, 2026, null, '2026-12-05');
+  assert.deepEqual(r.months.map((m) => [m.month, m.income, m.spend, m.net]), [['2026-11', 3000, 1200, 1800], ['2026-12', 0, 50, -50]]);
+  assert.deepEqual([r.net, r.top.month, r.cats[0].cat], [1750, '2026-11', 'food']);
+  assert.equal(c.yearReport(d, 2025, null, '2026-12-05').months.length, 0);
 });
