@@ -154,7 +154,7 @@
     for (const b of document.querySelectorAll('.tabbar [data-go]')) {
       if (b.dataset.go === hl) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
-    window.scrollTo(0, 0);
+    $('main').scrollTo(0, 0);
     if (tab === 'summary') drawCharts();
     if (tab === 'cards') drawScore();
     if (tab === 'pays') renderExps();
@@ -1002,6 +1002,11 @@
     const it = data.items.find((x) => x.id === b.closest('.swipe').dataset.id); if (!it) return;
     state.sold = it.id; openSheet('sold', { cur: it.cur });
   });
+
+  // iPhone klavyesi kapanınca pencereyi bazen kaymış bırakır; sayfa kendisi kaymadığı için başa alınır
+  document.addEventListener('focusout', () => setTimeout(() => {
+    if (!document.activeElement || !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) window.scrollTo(0, 0);
+  }, 50));
 
   // ---- EKLE / DÜZENLE PANELİ ----
   const sheet = $('sheet'), F = sheet.elements; // form.name formun adıdır, alanlar elements'ten alınır

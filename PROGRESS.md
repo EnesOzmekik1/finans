@@ -136,6 +136,10 @@
 - [x] Bütçe sonunda "Yıl özeti" (`calc.yearReport`): yalnız gerçekleşenler, ilk kayıt ayından bugüne; en pahalı ay, ilk 3 kategori, ay ay net.
 - [x] 102 test; tarayıcıda denendi, konsol temiz.
 
+## v30 (2026-12-06): alt menü kayması
+- [x] Sabit kabuk: sayfa kaymaz, `<main>` kayar; alt menü ayrı satır (`position: fixed` kaldırıldı). Klavye kapanınca pencere başa alınır.
+- [x] 102 test; tarayıcıda 5 sekmede menü altta kaldı, konsol temiz. Hata iPhone'a özgü: tekrar üretilemedi, telefonda doğrulanacak.
+
 ## Sıradaki
 - iPhone'da Safari → Paylaş → Ana Ekrana Ekle; gerçek cihazda JSON paylaşım menüsü ve kaydırmayı denemek.
 - Not: Eski uygulama ana ekrana eklendiyse güncelleme bir sonraki açılışta gelir; eski gelir/gider verisi görünmez (taşınmıyor, karar).
